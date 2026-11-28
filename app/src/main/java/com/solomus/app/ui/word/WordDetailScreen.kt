@@ -52,6 +52,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.offset
+import com.solomus.app.ui.components.Tape
+import com.solomus.app.ui.components.PostmarkStamp
+import com.solomus.app.ui.components.LanguageLine
+import com.solomus.app.ui.components.HandNote
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +86,7 @@ import com.solomus.app.ui.components.RoundAction
 import com.solomus.app.ui.components.SectionLabel
 import com.solomus.app.ui.components.SmallCaps
 import com.solomus.app.ui.components.Tag
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.solomusViewModel
 import com.solomus.app.ui.theme.CollectionColors
 import com.solomus.app.ui.theme.Solomus
@@ -190,11 +197,11 @@ fun WordDetailScreen(
         if (!state.loading && item == null) onBack()
     }
     if (item == null) {
-        Box(Modifier.fillMaxSize().paper()); return
+        Box(Modifier.fillMaxSize().notebookPage()); return
     }
     val w = item.word
 
-    Column(Modifier.fillMaxSize().paper()) {
+    Column(Modifier.fillMaxSize().notebookPage()) {
         // Barra superior discreta
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -224,10 +231,15 @@ fun WordDetailScreen(
         ) {
             // ----- Cabeça da ficha -----
             Box(Modifier.fillMaxWidth()) {
-                BotanicalArt(Botanical.forSeed(w.id), 170.dp, Modifier.align(Alignment.TopEnd).padding(top = 8.dp), alpha = 0.42f)
+                BotanicalArt(Botanical.forSeed(w.id), 150.dp, Modifier.align(Alignment.TopEnd).padding(top = 4.dp), alpha = 0.32f)
                 Column(Modifier.padding(top = 26.dp)) {
-                    SmallCaps(listOfNotNull(state.number?.let { catalogNumber(it) }, item.language?.name).joinToString("  ·  "), color = p.secondary)
-                    Spacer(Modifier.height(18.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        item.language?.let { LanguageLine(it, showEndonym = true) } ?: SmallCaps("Palavra", color = p.secondary)
+                    }
+                    state.number?.let {
+                        HandNote("nº $it", Modifier.padding(top = 6.dp), color = p.inkFaint, size = 20.sp, rotation = -2f)
+                    }
+                    Spacer(Modifier.height(10.dp))
                     FitText(w.text, t.wordHero.copy(fontSize = 72.sp), p.ink, Modifier.semantics { heading() })
                     val script = listOfNotNull(w.originalScript, w.transliteration?.let { "($it)" }).joinToString("  ")
                     if (script.isNotEmpty()) {
@@ -258,14 +270,7 @@ fun WordDetailScreen(
             if (w.foundSentence != null || w.source != null) {
                 Field("Onde foi encontrada") { Quote(w.foundSentence, w.source) }
             }
-            w.note?.let {
-                Field("Anotação pessoal") {
-                    Text(
-                        it, style = t.quote.copy(fontSize = 17.sp), color = p.inkSoft,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.paperDeep).padding(16.dp),
-                    )
-                }
-            }
+            w.note?.let { NoteSlip(it) }
             if (item.categories.isNotEmpty()) {
                 Field("Categorias") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,7 +306,13 @@ fun WordDetailScreen(
             }
 
             Spacer(Modifier.height(30.dp))
-            SpecimenLabel(item, state.number)
+            Box(Modifier.fillMaxWidth()) {
+                SpecimenLabel(item, state.number)
+                PostmarkStamp(
+                    top = "recolhida", center = Dates.short(w.createdAt), bottom = "solomus",
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-22).dp),
+                )
+            }
             Spacer(Modifier.height(40.dp))
         }
     }
@@ -320,7 +331,7 @@ fun WordDetailScreen(
             containerColor = p.surfaceRaised,
         )
     }
-    if (showShare) ShareSheet(item, state.number, onDismiss = { showShare = false })
+    if (showShare) ShareSheet(item, state.number, state.relations, onDismiss = { showShare = false })
     if (showCollections) {
         CollectionPickerSheet(
             collections = state.collections,
@@ -356,6 +367,29 @@ private fun Field(label: String, action: Pair<String, () -> Unit>? = null, conte
         }
         Spacer(Modifier.height(12.dp))
         content()
+    }
+}
+
+/** Anotação pessoal: um bilhete de papel colado na página com fita, escrito à mão. */
+@Composable
+private fun NoteSlip(text: String) {
+    val p = Solomus.palette
+    Box(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 10.dp)) {
+        Column(
+            Modifier
+                .padding(horizontal = 6.dp)
+                .rotate(-1.2f)
+                .shadow(1.5.dp, RoundedCornerShape(2.dp))
+                .background(p.surfaceRaised, RoundedCornerShape(2.dp))
+                .padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 16.dp)
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { },
+        ) {
+            SmallCaps("anotação pessoal", color = p.inkFaint)
+            Spacer(Modifier.height(6.dp))
+            HandNote(text, color = p.accent, rotation = 0f, size = 22.sp)
+        }
+        Tape(Modifier.align(Alignment.TopCenter).offset(y = (-10).dp), rotation = 2f)
     }
 }
 
@@ -405,21 +439,21 @@ private fun SpecimenLabel(item: WordFull, number: Int?) {
     Column(
         Modifier
             .fillMaxWidth()
-            .widthIn(max = 420.dp)
+            .fillMaxWidth(0.74f)
             .border(1.dp, p.inkFaint.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
             .padding(4.dp)
             .border(1.dp, p.rule, RoundedCornerShape(2.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("HERBARIUM VERBORUM", style = t.label, color = p.ink)
+            Text("REGISTRO", style = t.label, color = p.ink)
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(5.dp).clip(CircleShape).background(p.botanical))
             Spacer(Modifier.width(6.dp))
             Text("SOLOMUS", style = t.label, color = p.inkFaint)
         }
         Spacer(Modifier.height(10.dp))
-        LabelLine("Espécime", item.word.text)
+        LabelLine("Palavra", item.word.text)
         item.language?.let { LabelLine("Língua", it.name) }
         number?.let { LabelLine("Catálogo", catalogNumber(it)) }
         LabelLine("Recolhida em", Dates.long(item.word.createdAt))

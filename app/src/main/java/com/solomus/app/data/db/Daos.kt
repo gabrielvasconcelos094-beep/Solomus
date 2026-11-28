@@ -49,6 +49,20 @@ interface WordDao {
     @Query("SELECT COUNT(*) FROM words")
     suspend fun count(): Int
 
+    /**
+     * Carimbo barato que muda sempre que palavras, coleções ou vínculos mudam
+     * (usado para redesenhar widgets sem carregar a biblioteca inteira).
+     */
+    @Query(
+        """SELECT (SELECT COUNT(*) FROM words) || ':' || (SELECT IFNULL(SUM(updatedAt % 1000003), 0) FROM words) || ':' ||
+           (SELECT COUNT(*) FROM word_collections) || ':' || (SELECT COUNT(*) FROM collections)""",
+    )
+    fun observeChangeStamp(): Flow<String>
+
+    /** Número de catálogo (posição na ordem de recolha) de uma palavra. */
+    @Query("SELECT COUNT(*) FROM words WHERE createdAt < :createdAt OR (createdAt = :createdAt AND id <= :id)")
+    suspend fun catalogNumber(id: Long, createdAt: Long): Int
+
     @Query("SELECT id FROM words ORDER BY createdAt ASC, id ASC")
     fun observeIdsInCatalogOrder(): Flow<List<Long>>
 

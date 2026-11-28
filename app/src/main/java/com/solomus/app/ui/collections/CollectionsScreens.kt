@@ -45,6 +45,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +83,7 @@ import com.solomus.app.ui.components.SmallCaps
 import com.solomus.app.ui.components.SymbolIcon
 import com.solomus.app.ui.components.UnderlineField
 import com.solomus.app.ui.components.WordListRow
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.home.ChapterRow
 import com.solomus.app.ui.solomusViewModel
 import com.solomus.app.ui.theme.CollectionColors
@@ -200,6 +203,7 @@ fun CollectionDetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val actions = LocalActions.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val p = Solomus.palette
     val t = Solomus.type
     var menu by remember { mutableStateOf(false) }
@@ -210,18 +214,34 @@ fun CollectionDetailScreen(
     val col = state.collection
     LaunchedEffect(state.loading, col) { if (!state.loading && col == null) onBack() }
     if (col == null) {
-        Box(Modifier.fillMaxSize().paper()); return
+        Box(Modifier.fillMaxSize().notebookPage()); return
     }
     val color = CollectionColors.of(col.colorKey)
 
-    Column(Modifier.fillMaxSize().paper()) {
+    Column(Modifier.fillMaxSize().notebookPage()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundAction(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar", onBack)
             Spacer(Modifier.weight(1f))
             RoundAction(Icons.Outlined.AutoAwesome, "Contemplar esta coleção", { openContemplative(col.id) })
-            RoundAction(Icons.Outlined.Share, "Compartilhar coleção", {
-                Sharing.shareText(context, Sharing.collectionText(col, state.words), col.name)
-            })
+            Box {
+                var shareMenu by remember { mutableStateOf(false) }
+                RoundAction(Icons.Outlined.Share, "Compartilhar coleção", { shareMenu = true })
+                DropdownMenu(shareMenu, { shareMenu = false }) {
+                    DropdownMenuItem({ Text("Como texto") }, {
+                        shareMenu = false
+                        Sharing.shareText(context, Sharing.collectionText(col, state.words), col.name)
+                    })
+                    DropdownMenuItem({ Text("Como catálogo em PDF") }, {
+                        shareMenu = false
+                        scope.launch {
+                            val file = withContext(Dispatchers.Default) {
+                                actions.container.pdf.renderCollection(col, state.index, state.words, state.numbers, actions.container.settings.current().theme)
+                            }
+                            Sharing.sharePdf(context, file, col.name)
+                        }
+                    })
+                }
+            }
             Box {
                 RoundAction(Icons.Outlined.MoreVert, "Mais ações", { menu = true })
                 DropdownMenu(menu, { menu = false }) {

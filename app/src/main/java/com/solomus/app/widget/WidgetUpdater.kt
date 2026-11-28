@@ -76,6 +76,8 @@ class WidgetUpdater(
             shuffleSeed = Random.nextLong(),
             lastAdvancedAt = 0L,
         )
+        // Sem o provider ainda conhecido, não grava uma configuração com estilo adivinhado.
+        if (provider == null) return config
         configs.insertIfAbsent(config)
         return configs.get(widgetId) ?: config
     }
@@ -146,7 +148,6 @@ class WidgetUpdater(
             else -> {
                 val word = candidates.first { it.id == pick.wordId }
                 val languageName = word.languageId?.let { id -> db.languageDao().getAll().firstOrNull { it.id == id }?.name }
-                val catalogIds = db.wordDao().getAll().map { it.id }
                 val collectionName = config.collectionId?.let { db.collectionDao().getById(it)?.name }
                 WidgetContent.Word(
                     wordId = word.id,
@@ -154,7 +155,7 @@ class WidgetUpdater(
                     language = languageName,
                     originalScript = word.originalScript,
                     transliteration = word.transliteration,
-                    catalogLabel = catalogNumber(catalogIds.indexOf(word.id) + 1),
+                    catalogLabel = catalogNumber(db.wordDao().catalogNumber(word.id, word.createdAt)),
                     positionLabel = "${pick.position + 1} / ${pick.total}",
                     collectionName = collectionName,
                 )

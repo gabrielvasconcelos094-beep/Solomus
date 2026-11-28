@@ -47,8 +47,8 @@ object WidgetRenderer {
             // O lançador escolhe a variante mais adequada ao tamanho atual do widget.
             RemoteViews(
                 mapOf(
-                    SizeF(60f, 40f) to single(context, spec, content, compact = true),
-                    SizeF(160f, 110f) to single(context, spec, content, compact = false),
+                    SizeF(50f, 36f) to single(context, spec, content, compact = true),
+                    fullSize(spec.style) to single(context, spec, content, compact = false),
                 ),
             )
         } else {
@@ -56,11 +56,32 @@ object WidgetRenderer {
         }
     }
 
+    /** Tamanho mínimo (dp) para a variante completa de cada modelo. */
+    fun fullSize(style: WidgetStyle): SizeF = when (style) {
+        WidgetStyle.ISOLATED -> SizeF(90f, 40f)
+        WidgetStyle.EDITORIAL, WidgetStyle.ROTATING -> SizeF(150f, 58f)
+        WidgetStyle.BOTANICAL -> SizeF(100f, 112f)
+    }
+
     private fun layoutFor(style: WidgetStyle) = when (style) {
         WidgetStyle.ISOLATED -> R.layout.widget_isolated
         WidgetStyle.EDITORIAL -> R.layout.widget_editorial
         WidgetStyle.ROTATING -> R.layout.widget_rotating
         WidgetStyle.BOTANICAL -> R.layout.widget_botanical
+    }
+
+    /** Ilustração do widget orgânico, estável para cada palavra. */
+    private fun artFor(wordId: Long): Pair<Int, Int> {
+        val arts = listOf(
+            R.drawable.art_sprig_ink to R.drawable.art_sprig_wash,
+            R.drawable.art_ginkgo_ink to R.drawable.art_ginkgo_wash,
+            R.drawable.art_fern_ink to R.drawable.art_fern_wash,
+            R.drawable.art_flower_ink to R.drawable.art_flower_wash,
+            R.drawable.art_moth_ink to R.drawable.art_moth_wash,
+            R.drawable.art_olive_ink to R.drawable.art_olive_wash,
+            R.drawable.art_seedhead_ink to R.drawable.art_seedhead_wash,
+        )
+        return arts[wordId.mod(arts.size.toLong()).toInt()]
     }
 
     private fun single(context: Context, spec: WidgetRenderSpec, content: WidgetContent, compact: Boolean): RemoteViews {
@@ -85,8 +106,7 @@ object WidgetRenderer {
         views.setContentDescription(R.id.word_single, description)
         views.setContentDescription(R.id.word_multi, description)
 
-        // Metadados por estilo
-        fun meta(id: Int, value: String?, color: Int = palette.meta) {
+        fun meta(id: Int, value: String?, color: Int) {
             if (value.isNullOrBlank() || compact) {
                 views.setViewVisibility(id, View.GONE)
             } else {
@@ -98,22 +118,26 @@ object WidgetRenderer {
         when (spec.style) {
             WidgetStyle.ISOLATED -> Unit
             WidgetStyle.EDITORIAL -> {
-                meta(R.id.meta_language, word?.language?.uppercase() ?: context.getString(R.string.app_name).uppercase())
-                meta(R.id.meta_number, if (spec.showNumber) word?.catalogLabel else null, palette.accent)
-                val original = word?.let { w ->
+                meta(R.id.meta_language, word?.language?.lowercase(), palette.hand)
+                meta(R.id.meta_original, word?.let { w ->
                     listOfNotNull(w.originalScript, w.transliteration?.let { "($it)" }).joinToString("  ").ifBlank { null }
-                }
-                meta(R.id.meta_original, original)
-                tint(views, R.id.rule, palette.ornament, compact)
+                }, palette.meta)
+                meta(R.id.meta_number, if (spec.showNumber) word?.catalogLabel?.replace("Nº ", "") else null, palette.meta)
+                tint(views, R.id.margin_a, palette.margin, compact = false)
+                tint(views, R.id.margin_b, palette.margin, compact = false)
             }
             WidgetStyle.ROTATING -> {
                 meta(R.id.meta_number, if (spec.showNumber) word?.positionLabel else null, palette.accent)
-                meta(R.id.meta_collection, word?.collectionName ?: word?.language)
+                meta(R.id.meta_collection, (word?.collectionName ?: word?.language)?.lowercase(), palette.hand)
             }
             WidgetStyle.BOTANICAL -> {
-                meta(R.id.meta_language, word?.language)
-                tint(views, R.id.ornament_sprig, palette.ornament, compact = false)
-                tint(views, R.id.ornament_leaf, palette.ornament, compact)
+                meta(R.id.meta_language, word?.language?.lowercase(), palette.hand)
+                val (ink, wash) = artFor(word?.wordId ?: 0)
+                views.setViewVisibility(R.id.art_frame, if (compact) View.GONE else View.VISIBLE)
+                views.setImageViewResource(R.id.art_ink, ink)
+                views.setImageViewResource(R.id.art_wash, wash)
+                views.setInt(R.id.art_ink, "setColorFilter", palette.pen)
+                views.setInt(R.id.art_wash, "setColorFilter", palette.wash)
             }
         }
 

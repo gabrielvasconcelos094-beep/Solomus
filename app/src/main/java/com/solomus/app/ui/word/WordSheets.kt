@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.automirrored.outlined.ShortText
 import androidx.compose.material.icons.automirrored.outlined.Subject
 import androidx.compose.material3.AlertDialog
@@ -76,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareSheet(item: WordFull, number: Int?, onDismiss: () -> Unit) {
+fun ShareSheet(item: WordFull, number: Int?, relations: List<com.solomus.app.data.db.RelatedWordRow>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val actions = LocalActions.current
     val scope = rememberCoroutineScope()
@@ -88,6 +89,7 @@ fun ShareSheet(item: WordFull, number: Int?, onDismiss: () -> Unit) {
         word = item.word.text, language = item.language?.name, originalScript = item.word.originalScript,
         ipa = item.word.ipa, definition = item.word.definition, translation = item.word.translation,
         catalogLabel = number?.let { catalogNumber(it) }, includeDefinition = withDefinition,
+        languageCode = item.language?.code, collectedAt = item.word.createdAt, artSeed = item.word.id,
     )
 
     LaunchedEffect(item) {
@@ -122,8 +124,18 @@ fun ShareSheet(item: WordFull, number: Int?, onDismiss: () -> Unit) {
                 preview?.let { Image(it, "Prévia do cartão", Modifier.fillMaxWidth()) }
             }
             Spacer(Modifier.height(18.dp))
-            ShareOption(Icons.Outlined.Image, "Cartão visual", if (hasMeaning) "imagem com a definição" else "imagem da ficha") { shareCard(true) }
+            ShareOption(Icons.Outlined.Image, "Cartão em imagem", if (hasMeaning) "a palavra e um significado breve" else "a palavra, o idioma e a grafia") { shareCard(true) }
             if (hasMeaning) ShareOption(Icons.Outlined.Image, "Cartão só com a palavra", "imagem minimalista") { shareCard(false) }
+            ShareOption(Icons.Outlined.PictureAsPdf, "Ficha completa em PDF", "todas as informações, diagramadas como uma página do caderno") {
+                scope.launch {
+                    val file = withContext(Dispatchers.Default) {
+                        val theme = actions.container.settings.current().theme
+                        actions.container.pdf.renderWord(item, relations, number, theme)
+                    }
+                    Sharing.sharePdf(context, file, "Ficha de “${item.word.text}”")
+                    onDismiss()
+                }
+            }
             ShareOption(Icons.AutoMirrored.Outlined.Subject, "Palavra com definição", "texto") {
                 Sharing.shareText(context, Sharing.wordWithDefinition(item), item.word.text); onDismiss()
             }

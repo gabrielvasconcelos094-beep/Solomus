@@ -48,7 +48,7 @@ import com.solomus.app.ui.components.FolioHeader
 import com.solomus.app.ui.components.HairLine
 import com.solomus.app.ui.components.RoundAction
 import com.solomus.app.ui.components.SectionLabel
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.solomusViewModel
 import com.solomus.app.ui.theme.Solomus
 import com.solomus.app.util.Dates
@@ -120,7 +120,7 @@ fun StatsScreen(onBack: () -> Unit, openWord: (Long) -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
 
-    Column(Modifier.fillMaxSize().paper()) {
+    Column(Modifier.fillMaxSize().notebookPage()) {
         Row(Modifier.statusBarsPadding().padding(8.dp)) { RoundAction(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar", onBack) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding()) {
             FolioHeader("Estatísticas", "Notas sobre a coleção", subtitle = "Um retrato discreto do que foi recolhido.", art = Botanical.SEEDHEAD)

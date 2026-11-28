@@ -24,6 +24,7 @@ import com.solomus.app.data.settings.AppSettings
 import com.solomus.app.data.settings.CardStyle
 import com.solomus.app.data.settings.DarkMode
 import com.solomus.app.data.settings.FontChoice
+import com.solomus.app.data.settings.PageStyle
 import com.solomus.app.data.settings.ThemeKey
 
 object Fonts {
@@ -50,6 +51,12 @@ object Fonts {
         Font(R.font.inter_semibold, FontWeight.Bold),
     )
     val Mono = FontFamily(Font(R.font.jetbrains_mono_regular, FontWeight.Normal))
+    /** Letra de mão para anotações de margem, datas e marcações do caderno. */
+    val Hand = FontFamily(
+        Font(R.font.caveat_regular, FontWeight.Normal),
+        Font(R.font.caveat_semibold, FontWeight.SemiBold),
+        Font(R.font.caveat_semibold, FontWeight.Bold),
+    )
 }
 
 private val tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
@@ -71,9 +78,11 @@ data class SolomusType(
     val meta: TextStyle,
     val metaSmall: TextStyle,
     val mono: TextStyle,
+    /** Anotação manuscrita (ou itálico serifado, se o usuário desativar a letra de mão). */
+    val hand: TextStyle,
 ) {
     companion object {
-        fun create(choice: FontChoice): SolomusType {
+        fun create(choice: FontChoice, handwriting: Boolean = true): SolomusType {
             val display = when (choice) {
                 FontChoice.CORMORANT -> Fonts.Cormorant
                 FontChoice.GARAMOND -> Fonts.Garamond
@@ -98,6 +107,11 @@ data class SolomusType(
                 meta = TextStyle(fontFamily = Fonts.Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 1.4.em),
                 metaSmall = TextStyle(fontFamily = Fonts.Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 1.35.em),
                 mono = TextStyle(fontFamily = Fonts.Mono, fontSize = 13.sp, lineHeight = 1.4.em),
+                hand = if (handwriting) {
+                    TextStyle(fontFamily = Fonts.Hand, fontSize = 21.sp, lineHeight = 1.2.em)
+                } else {
+                    TextStyle(fontFamily = display, fontStyle = FontStyle.Italic, fontSize = 18.sp, lineHeight = 1.25.em)
+                },
             )
         }
     }
@@ -108,11 +122,13 @@ data class Appearance(
     val cardStyle: CardStyle,
     val paperTexture: Boolean,
     val ornaments: Boolean,
+    val pageStyle: PageStyle = PageStyle.DOTTED,
+    val marginLine: Boolean = true,
 )
 
-val LocalPalette = staticCompositionLocalOf { Palettes.Herbario }
+val LocalPalette = staticCompositionLocalOf { Palettes.Caderno }
 val LocalType = staticCompositionLocalOf { SolomusType.create(FontChoice.CORMORANT) }
-val LocalAppearance = staticCompositionLocalOf { Appearance(CardStyle.PAPER, paperTexture = true, ornaments = true) }
+val LocalAppearance = staticCompositionLocalOf { Appearance(CardStyle.INDEX, paperTexture = true, ornaments = true) }
 
 object Solomus {
     val palette: SolomusPalette @Composable get() = LocalPalette.current
@@ -128,7 +144,7 @@ fun resolvePalette(settings: AppSettings, systemDark: Boolean): SolomusPalette {
     }
     return if (dark) Palettes.Noturno else Palettes.of(settings.theme).let {
         // Quando o usuário escolhe "Noturno" e força o modo claro, usamos o Herbário.
-        if (settings.theme == ThemeKey.NOTURNO && settings.darkMode == DarkMode.LIGHT) Palettes.Herbario else it
+        if (settings.theme == ThemeKey.NOTURNO && settings.darkMode == DarkMode.LIGHT) Palettes.Caderno else it
     }
 }
 
@@ -153,8 +169,14 @@ private fun SolomusPalette.toColorScheme(): ColorScheme {
 @Composable
 fun SolomusTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val palette = resolvePalette(settings, isSystemInDarkTheme())
-    val type = remember(settings.font) { SolomusType.create(settings.font) }
-    val appearance = Appearance(settings.cardStyle, settings.paperTexture, settings.ornaments && palette.ornamentLevel > 0.5f)
+    val type = remember(settings.font, settings.handwriting) { SolomusType.create(settings.font, settings.handwriting) }
+    val appearance = Appearance(
+        cardStyle = settings.cardStyle,
+        paperTexture = settings.paperTexture,
+        ornaments = settings.ornaments && palette.ornamentLevel > 0.5f,
+        pageStyle = settings.pageStyle,
+        marginLine = settings.marginLine,
+    )
     val typography = remember(type) {
         Typography(
             displayLarge = type.wordHero, displayMedium = type.wordLarge, displaySmall = type.wordMedium,

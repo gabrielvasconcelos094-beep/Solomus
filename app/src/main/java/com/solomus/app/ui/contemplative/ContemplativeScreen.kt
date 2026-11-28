@@ -62,7 +62,7 @@ import com.solomus.app.ui.components.FilterPill
 import com.solomus.app.ui.components.HairLine
 import com.solomus.app.ui.components.RoundAction
 import com.solomus.app.ui.components.SmallCaps
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.solomusViewModel
 import com.solomus.app.ui.theme.Solomus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,7 +129,7 @@ fun ContemplativeScreen(collectionId: Long?, onClose: () -> Unit, openWord: (Lon
     var chromeVisible by remember { mutableStateOf(true) }
     val pager = rememberPagerState { state.words.size }
 
-    Box(Modifier.fillMaxSize().paper()) {
+    Box(Modifier.fillMaxSize().notebookPage()) {
         if (!state.loading && state.words.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 EmptyState(Botanical.SEEDHEAD, "Nada para contemplar", "Nenhuma palavra corresponde a estes filtros.")
@@ -153,7 +153,7 @@ fun ContemplativeScreen(collectionId: Long?, onClose: () -> Unit, openWord: (Lon
             ) {
                 BotanicalArt(Botanical.forSeed(w.word.id), 96.dp, alpha = 0.55f)
                 Spacer(Modifier.height(28.dp))
-                w.language?.let { SmallCaps(it.name, color = p.inkFaint) }
+                w.language?.let { com.solomus.app.ui.components.LanguageLine(it, showEndonym = true, color = p.inkFaint) }
                 Spacer(Modifier.height(18.dp))
                 FitText(
                     w.word.text, t.wordHero.copy(fontSize = 76.sp), p.ink,
@@ -185,7 +185,8 @@ fun ContemplativeScreen(collectionId: Long?, onClose: () -> Unit, openWord: (Lon
                 RoundAction(Icons.Outlined.Close, "Sair do modo contemplativo", onClose)
                 Spacer(Modifier.weight(1f))
                 if (state.words.isNotEmpty()) {
-                    Text("${pager.currentPage + 1} / ${state.words.size}", style = t.mono, color = p.inkFaint)
+                    // Numeração de página, como no pé de um livro.
+                    com.solomus.app.ui.components.HandNote("— ${pager.currentPage + 1} —", color = p.inkFaint, rotation = 0f)
                 }
                 Spacer(Modifier.weight(1f))
                 RoundAction(Icons.Outlined.Tune, "Opções", { settingsOpen = true })

@@ -71,6 +71,7 @@ import com.solomus.app.data.settings.CardStyle
 import com.solomus.app.data.settings.DarkMode
 import com.solomus.app.data.settings.FontChoice
 import com.solomus.app.data.settings.LibraryView
+import com.solomus.app.data.settings.PageStyle
 import com.solomus.app.data.settings.ThemeKey
 import com.solomus.app.data.settings.WidgetStyle
 import com.solomus.app.data.settings.intervalLabel
@@ -87,7 +88,7 @@ import com.solomus.app.ui.components.OrnamentDivider
 import com.solomus.app.ui.components.RoundAction
 import com.solomus.app.ui.components.SectionLabel
 import com.solomus.app.ui.components.SmallCaps
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.theme.Fonts
 import com.solomus.app.ui.theme.Palettes
 import com.solomus.app.ui.theme.Solomus
@@ -119,7 +120,7 @@ fun SettingsScreen(contentPadding: PaddingValues, open: (String) -> Unit, openSt
             .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp),
     ) {
         Spacer(Modifier.statusBarsPadding().height(18.dp))
-        FolioHeader("Ajustes", "Configurações", subtitle = "Como o caderno se apresenta e se comporta.", art = Botanical.OLIVE)
+        FolioHeader("Ajustes", "Configurações", subtitle = "Como o caderno se apresenta e se comporta.", art = Botanical.COMPASS)
         Spacer(Modifier.height(20.dp))
         HairLine(Modifier.fillMaxWidth(), color = p.ink.copy(alpha = 0.5f))
         SettingsPage.entries.forEach { page -> NavRow(page.icon, page.title, page.subtitle) { open(page.route) } }
@@ -150,7 +151,7 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: 
 /** Moldura das subpáginas de configuração. */
 @Composable
 fun SettingsSubpage(title: String, eyebrow: String = "Ajustes", onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().paper()) {
+    Column(Modifier.fillMaxSize().notebookPage()) {
         Row(Modifier.statusBarsPadding().padding(8.dp)) { RoundAction(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar", onBack) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding()) {
             FolioHeader(eyebrow, title)
@@ -221,6 +222,15 @@ fun AppearanceSettings(onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(22.dp))
+        SectionLabel("Folha do caderno")
+        Spacer(Modifier.height(12.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PageStyle.entries.forEach { ps -> PageSwatch(ps, s.pageStyle == ps) { scope.launch { repo.setPageStyle(ps) } } }
+        }
+        Spacer(Modifier.height(8.dp))
+        ToggleSetting("Margem de caderno", s.marginLine, "Linha dupla de lápis à esquerda das páginas") { v -> scope.launch { repo.setMarginLine(v) } }
+        ToggleSetting("Anotações à mão", s.handwriting, "Datas, números e notas pessoais em letra manuscrita") { v -> scope.launch { repo.setHandwriting(v) } }
+        Spacer(Modifier.height(22.dp))
         SectionLabel("Modo claro e escuro")
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -261,6 +271,39 @@ fun AppearanceSettings(onBack: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         ToggleSetting("Textura de papel", s.paperTexture, "Grão muito sutil no fundo das páginas") { v -> scope.launch { repo.setPaperTexture(v) } }
         ToggleSetting("Ilustrações botânicas", s.ornaments, "Ramos, folhas e flores ao longo das páginas") { v -> scope.launch { repo.setOrnaments(v) } }
+    }
+}
+
+/** Amostra de folha: lisa, pontilhada, pautada ou quadriculada. */
+@Composable
+private fun PageSwatch(style: PageStyle, selected: Boolean, onClick: () -> Unit) {
+    val p = Solomus.palette
+    Column(
+        Modifier.width(72.dp).clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "Folha ${style.label.lowercase()}" + if (selected) ", selecionada" else "" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.foundation.Canvas(
+            Modifier.size(64.dp, 80.dp).clip(RoundedCornerShape(3.dp)).background(p.surfaceRaised)
+                .border(if (selected) 2.dp else 1.dp, if (selected) p.accent else p.rule, RoundedCornerShape(3.dp)),
+        ) {
+            val step = 9.dp.toPx()
+            val c = p.lines
+            when (style) {
+                PageStyle.PLAIN -> Unit
+                PageStyle.DOTTED -> {
+                    var y = step; while (y < size.height) { var x = step * 0.7f; while (x < size.width) { drawCircle(c, 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y)); x += step }; y += step }
+                }
+                PageStyle.RULED -> { var y = step * 1.4f; while (y < size.height) { drawLine(c, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f); y += step * 1.3f } }
+                PageStyle.GRID -> {
+                    var y = step * 0.5f; while (y < size.height) { drawLine(c, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f); y += step }
+                    var x = step * 0.5f; while (x < size.width) { drawLine(c, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1f); x += step }
+                }
+            }
+            drawLine(p.margin.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), size.height), 1.2f)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(style.label, style = Solomus.type.metaSmall, color = if (selected) p.ink else p.inkFaint)
     }
 }
 
@@ -482,16 +525,16 @@ private fun EngineRow(label: String, selected: Boolean, onClick: () -> Unit) {
 fun AboutScreen(onBack: () -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
-    Column(Modifier.fillMaxSize().paper()) {
+    Column(Modifier.fillMaxSize().notebookPage()) {
         Row(Modifier.statusBarsPadding().padding(8.dp)) { RoundAction(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar", onBack) }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BotanicalArt(Botanical.FERN, 150.dp, alpha = 0.8f)
+            BotanicalArt(Botanical.QUILL, 150.dp, alpha = 0.9f)
             Spacer(Modifier.height(16.dp))
             Text("Solomus", style = t.wordHero.copy(fontSize = 64.sp, fontStyle = FontStyle.Italic), color = p.ink)
-            Text("um herbário literário de palavras", style = t.titleItalic, color = p.inkSoft)
+            Text("caderno literário de palavras", style = t.titleItalic, color = p.inkSoft)
             Spacer(Modifier.height(26.dp))
             OrnamentDivider()
             Spacer(Modifier.height(26.dp))
@@ -526,8 +569,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Credit("Dionysios Solomos (1798–1857)", "poeta nacional da Grécia, a quem o nome homenageia")
                 Credit("Theo Angelopoulos (1935–2012)", "Eternidade e Um Dia (Mia aioniotita kai mia mera), Palma de Ouro, 1998")
-                Credit("Tipografia", "Cormorant Garamond, EB Garamond, Inter e JetBrains Mono — SIL Open Font License 1.1")
-                Credit("Ilustrações", "Ramos, folhas e flores desenhados para o Solomus")
+                Credit("Tipografia", "Cormorant Garamond, EB Garamond, Inter, JetBrains Mono e Caveat — SIL Open Font License 1.1")
+                Credit("Tipografia manuscrita", "Caveat — SIL Open Font License 1.1")
+                Credit("Ilustrações", "Gravuras em tinta e aguada desenhadas para o Solomus: ramos, samambaia, ginkgo, mariposa, pena, rosa dos ventos")
+                Credit("Idiomas", "Identificados por selos com o código ISO 639 e pelo nome na própria língua — línguas não são bandeiras")
                 Spacer(Modifier.height(18.dp))
                 SectionLabel("Privacidade")
                 Spacer(Modifier.height(12.dp))

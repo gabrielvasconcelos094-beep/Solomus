@@ -47,6 +47,8 @@ import com.solomus.app.ui.components.BotanicalArt
 import com.solomus.app.ui.components.EmptyState
 import com.solomus.app.ui.components.GhostButton
 import com.solomus.app.ui.components.HairLine
+import com.solomus.app.ui.components.HandNote
+import com.solomus.app.ui.components.LanguageLine
 import com.solomus.app.ui.components.OrnamentDivider
 import com.solomus.app.ui.components.RoundAction
 import com.solomus.app.ui.components.SectionLabel
@@ -130,9 +132,10 @@ fun DailyWordScreen(contentPadding: PaddingValues, openWord: (Long) -> Unit, onA
                 )
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     SmallCaps(if (state.day == today) "Palavra do dia" else "Palavra de outro dia", color = p.secondary)
-                    Spacer(Modifier.height(4.dp))
-                    Text(Dates.weekday(state.day), style = t.titleItalic, color = p.ink)
-                    Text(Dates.long(state.day), style = t.metaSmall, color = p.inkFaint)
+                    Spacer(Modifier.height(2.dp))
+                    // Como a data no alto de uma página de diário.
+                    HandNote(Dates.weekday(state.day).lowercase() + ",", color = p.ink, rotation = -1.5f, size = 26.sp)
+                    HandNote(Dates.long(state.day), color = p.inkSoft, rotation = -1.5f, size = 19.sp)
                 }
                 RoundAction(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Dia seguinte",
@@ -194,7 +197,7 @@ private fun DailyCard(w: WordFull, onListen: () -> Unit, onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         BotanicalArt(Botanical.forSeed(w.word.id), 120.dp, alpha = 0.7f)
         Spacer(Modifier.height(18.dp))
-        w.language?.let { SmallCaps(it.name, color = p.secondary) }
+        w.language?.let { LanguageLine(it, showEndonym = true) }
         Spacer(Modifier.height(14.dp))
         FitText(w.word.text, t.wordHero.copy(fontSize = 70.sp), p.ink, textAlign = TextAlign.Center)
         val script = listOfNotNull(w.word.originalScript, w.word.transliteration).joinToString("  ·  ")

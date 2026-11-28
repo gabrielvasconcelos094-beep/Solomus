@@ -22,16 +22,32 @@ import java.io.IOException
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "solomus_settings")
 
 enum class ThemeKey(val key: String, val label: String, val description: String) {
+    CADERNO("caderno", "Caderno", "Marfim e tinta ferro-gálica, com margem de lápis vermelho"),
     HERBARIO("herbario", "Herbário", "Verde-sálvia, creme e ilustrações botânicas"),
     PAPEL("papel", "Papel antigo", "Bege, marrom e tons de pergaminho"),
     OLIVA("oliva", "Oliva", "Verde-oliva, areia e marfim"),
     TERRACOTA("terracota", "Terracota", "Terracota, creme e marrom"),
     EDITORIAL("editorial", "Editorial", "Fundo neutro, tipografia expressiva e poucos ornamentos"),
+    KRAFT("kraft", "Kraft", "Papel pardo de caderno de campo, verde-musgo e tinta escura"),
+    VIAGEM("viagem", "Viagem", "Diário de viagem: papel claro, azul de mapa antigo e ocre"),
     NOTURNO("noturno", "Noturno", "Verde profundo e papel escuro"),
     ;
 
     companion object {
-        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: HERBARIO
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: CADERNO
+    }
+}
+
+/** Fundo das páginas, como os tipos de folha de um caderno. */
+enum class PageStyle(val key: String, val label: String) {
+    PLAIN("plain", "Lisa"),
+    DOTTED("dotted", "Pontilhada"),
+    RULED("ruled", "Pautada"),
+    GRID("grid", "Quadriculada"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: DOTTED
     }
 }
 
@@ -58,13 +74,14 @@ enum class FontChoice(val key: String, val label: String, val description: Strin
 }
 
 enum class CardStyle(val key: String, val label: String, val description: String) {
+    INDEX("index", "Ficha", "Fichas de arquivo com filete colorido no topo"),
     PAPER("paper", "Folha", "Cartões de papel com filete fino"),
     SOLID("solid", "Cartão", "Superfícies preenchidas, sem contorno"),
     MINIMAL("minimal", "Mínimo", "Apenas tipografia e divisórias"),
     ;
 
     companion object {
-        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: PAPER
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: INDEX
     }
 }
 
@@ -91,18 +108,21 @@ enum class WidgetStyle(val key: String, val label: String, val description: Stri
 
 /** Temas de widget: os seis temas do app e dois fundos transparentes sobre o papel de parede. */
 enum class WidgetTheme(val key: String, val label: String) {
+    CADERNO("caderno", "Caderno"),
     HERBARIO("herbario", "Herbário"),
     PAPEL("papel", "Papel antigo"),
     OLIVA("oliva", "Oliva"),
     TERRACOTA("terracota", "Terracota"),
     EDITORIAL("editorial", "Editorial"),
+    KRAFT("kraft", "Kraft"),
+    VIAGEM("viagem", "Viagem"),
     NOTURNO("noturno", "Noturno"),
     CLEAR_LIGHT("clear_light", "Transparente · tinta clara"),
     CLEAR_DARK("clear_dark", "Transparente · tinta escura"),
     ;
 
     companion object {
-        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: HERBARIO
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: CADERNO
     }
 }
 
@@ -117,7 +137,7 @@ fun intervalLabel(minutes: Int): String = when (minutes) {
 
 data class WidgetDefaults(
     val style: WidgetStyle = WidgetStyle.ISOLATED,
-    val theme: WidgetTheme = WidgetTheme.HERBARIO,
+    val theme: WidgetTheme = WidgetTheme.CADERNO,
     val intervalMinutes: Int = 60,
     val order: WordOrder = WordOrder.RANDOM,
     val favoritesOnly: Boolean = false,
@@ -128,12 +148,15 @@ data class WidgetDefaults(
 )
 
 data class AppSettings(
-    val theme: ThemeKey = ThemeKey.HERBARIO,
+    val theme: ThemeKey = ThemeKey.CADERNO,
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val font: FontChoice = FontChoice.CORMORANT,
-    val cardStyle: CardStyle = CardStyle.PAPER,
+    val cardStyle: CardStyle = CardStyle.INDEX,
     val paperTexture: Boolean = true,
     val ornaments: Boolean = true,
+    val pageStyle: PageStyle = PageStyle.DOTTED,
+    val marginLine: Boolean = true,
+    val handwriting: Boolean = true,
     val libraryView: LibraryView = LibraryView.LIST,
     val librarySort: LibrarySort = LibrarySort.RECENT,
     val favoritesFirst: Boolean = false,
@@ -155,6 +178,9 @@ class SettingsRepository(private val context: Context) {
         val cardStyle = stringPreferencesKey("card_style")
         val paperTexture = booleanPreferencesKey("paper_texture")
         val ornaments = booleanPreferencesKey("ornaments")
+        val pageStyle = stringPreferencesKey("page_style")
+        val marginLine = booleanPreferencesKey("margin_line")
+        val handwriting = booleanPreferencesKey("handwriting")
         val libraryView = stringPreferencesKey("library_view")
         val librarySort = stringPreferencesKey("library_sort")
         val favoritesFirst = booleanPreferencesKey("favorites_first")
@@ -185,6 +211,9 @@ class SettingsRepository(private val context: Context) {
                 cardStyle = CardStyle.fromKey(p[K.cardStyle]),
                 paperTexture = p[K.paperTexture] ?: true,
                 ornaments = p[K.ornaments] ?: true,
+                pageStyle = PageStyle.fromKey(p[K.pageStyle]),
+                marginLine = p[K.marginLine] ?: true,
+                handwriting = p[K.handwriting] ?: true,
                 libraryView = LibraryView.fromKey(p[K.libraryView]),
                 librarySort = LibrarySort.fromKey(p[K.librarySort]),
                 favoritesFirst = p[K.favoritesFirst] ?: false,
@@ -216,6 +245,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCardStyle(v: CardStyle) = edit { it[K.cardStyle] = v.key }
     suspend fun setPaperTexture(v: Boolean) = edit { it[K.paperTexture] = v }
     suspend fun setOrnaments(v: Boolean) = edit { it[K.ornaments] = v }
+    suspend fun setPageStyle(v: PageStyle) = edit { it[K.pageStyle] = v.key }
+    suspend fun setMarginLine(v: Boolean) = edit { it[K.marginLine] = v }
+    suspend fun setHandwriting(v: Boolean) = edit { it[K.handwriting] = v }
     suspend fun setLibraryView(v: LibraryView) = edit { it[K.libraryView] = v.key }
     suspend fun setLibrarySort(v: LibrarySort) = edit { it[K.librarySort] = v.key }
     suspend fun setFavoritesFirst(v: Boolean) = edit { it[K.favoritesFirst] = v }

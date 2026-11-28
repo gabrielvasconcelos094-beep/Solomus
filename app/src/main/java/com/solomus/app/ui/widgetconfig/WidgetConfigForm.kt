@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -185,14 +186,17 @@ private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit
 }
 
 private fun widgetBg(theme: WidgetTheme): Color = when (theme) {
+    WidgetTheme.CADERNO -> Color(0xFFF6F1E6)
     WidgetTheme.HERBARIO -> Color(0xFFF3EEE2)
     WidgetTheme.PAPEL -> Color(0xFFEFE4CC)
     WidgetTheme.OLIVA -> Color(0xFFF2EEDF)
     WidgetTheme.TERRACOTA -> Color(0xFFF5EDE3)
     WidgetTheme.EDITORIAL -> Color(0xFFF6F5F1)
+    WidgetTheme.KRAFT -> Color(0xFFE2CFAE)
+    WidgetTheme.VIAGEM -> Color(0xFFF2F0E8)
     WidgetTheme.NOTURNO -> Color(0xFF1C211B)
-    WidgetTheme.CLEAR_LIGHT -> Color(0x26000000)
-    WidgetTheme.CLEAR_DARK -> Color(0x33FFFFFF)
+    WidgetTheme.CLEAR_LIGHT -> Color(0x29000000)
+    WidgetTheme.CLEAR_DARK -> Color(0x38FFFFFF)
 }
 
 /** Papel de parede ilustrativo para mostrar os fundos transparentes. */
@@ -226,62 +230,69 @@ private fun ThemeSwatch(theme: WidgetTheme, selected: Boolean, onClick: () -> Un
 @Composable
 private fun t11() = Solomus.type.metaSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
 
-/** Prévia aproximada do widget, usando as mesmas cores e fontes do RemoteViews. */
+/** Prévia do widget com as mesmas cores, fontes e proporções do RemoteViews. */
 @Composable
 fun WidgetPreview(form: WidgetForm, word: String, language: String?, collection: String?) {
     val pal = WidgetPalette.of(form.theme)
     val wordColor = Color(pal.word)
     val meta = Color(pal.meta)
+    val hand = Color(pal.hand)
     val accent = Color(pal.accent)
+    val (w, h) = when (form.style) {
+        WidgetStyle.ISOLATED -> 200.dp to 64.dp
+        WidgetStyle.EDITORIAL, WidgetStyle.ROTATING -> 280.dp to 80.dp
+        WidgetStyle.BOTANICAL -> 150.dp to 150.dp
+    }
     Box(
-        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (form.theme == WidgetTheme.CLEAR_DARK) wallpaperLight else wallpaper)
-            .padding(18.dp),
+        Modifier.fillMaxWidth().height(if (form.style == WidgetStyle.BOTANICAL) 200.dp else 150.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (form.theme == WidgetTheme.CLEAR_DARK) wallpaperLight else wallpaper),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.fillMaxWidth().height(if (form.style == WidgetStyle.ISOLATED) 92.dp else 150.dp)
-                .clip(RoundedCornerShape(22.dp)).background(widgetBg(form.theme)).padding(16.dp),
-        ) {
+        Box(Modifier.size(w, h).clip(RoundedCornerShape(18.dp)).background(widgetBg(form.theme))) {
             when (form.style) {
-                WidgetStyle.ISOLATED -> Text(word, Modifier.align(Alignment.Center), color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 40.sp, maxLines = 1)
-                WidgetStyle.EDITORIAL -> Column {
-                    Row {
-                        Text((language ?: "Solomus").uppercase(), color = meta, fontFamily = Fonts.Inter, fontSize = 10.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
-                        if (form.showNumber) Text("Nº 017", color = accent, fontFamily = Fonts.Mono, fontSize = 10.sp)
+                WidgetStyle.ISOLATED -> Text(word, Modifier.align(Alignment.Center), color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 30.sp, maxLines = 1)
+                WidgetStyle.EDITORIAL -> Row(Modifier.fillMaxSize().padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(Color(pal.margin)))
+                    Spacer(Modifier.width(2.dp))
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(Color(pal.margin).copy(alpha = 0.5f)))
+                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.Center) {
+                        Text(word, color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 28.sp, maxLines = 1, overflow = TextOverflow.Clip)
+                        Row {
+                            Text((language ?: "solomus").lowercase(), color = hand, fontFamily = Fonts.Hand, fontSize = 15.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("木漏れ日", color = meta, fontFamily = Fonts.Cormorant, fontStyle = FontStyle.Italic, fontSize = 13.sp)
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.width(36.dp).height(1.dp).background(Color(pal.ornament)))
-                    Spacer(Modifier.weight(1f))
-                    Text(word, color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 40.sp, maxLines = 1, overflow = TextOverflow.Clip)
-                    Spacer(Modifier.weight(1f))
-                    Text("木漏れ日", color = meta, fontFamily = Fonts.Cormorant, fontStyle = FontStyle.Italic, fontSize = 15.sp)
+                    if (form.showNumber) Text("017", color = meta, fontFamily = Fonts.Mono, fontSize = 10.sp)
                 }
-                WidgetStyle.ROTATING -> Column {
-                    Row {
+                WidgetStyle.ROTATING -> Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 34.dp, top = 9.dp, bottom = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (form.showNumber) Text("12 / 48", color = accent, fontFamily = Fonts.Mono, fontSize = 10.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text(collection ?: language ?: "", color = meta, fontFamily = Fonts.Cormorant, fontStyle = FontStyle.Italic, fontSize = 13.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text((collection ?: language ?: "").lowercase(), color = hand, fontFamily = Fonts.Hand, fontSize = 14.sp, maxLines = 1)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(word, color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 40.sp, maxLines = 1)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        Text(word, color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 28.sp, maxLines = 1)
                     }
                 }
-                WidgetStyle.BOTANICAL -> {
-                    Image(
-                        painterResource(R.drawable.botanical_sprig), null,
-                        Modifier.size(80.dp).align(Alignment.TopEnd).alpha(0.85f), colorFilter = ColorFilter.tint(Color(pal.ornament)),
-                    )
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(word, color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 40.sp, maxLines = 1)
-                        language?.let { Text(it, color = meta, fontFamily = Fonts.Cormorant, fontStyle = FontStyle.Italic, fontSize = 14.sp) }
+                WidgetStyle.BOTANICAL -> Column(
+                    Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(54.dp)) {
+                        Image(painterResource(R.drawable.art_sprig_wash), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(Color(pal.wash)))
+                        Image(painterResource(R.drawable.art_sprig_ink), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(Color(pal.pen)))
                     }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(word, color = wordColor, fontFamily = Fonts.Cormorant, fontSize = 26.sp, maxLines = 1)
+                    }
+                    language?.let { Text(it.lowercase(), color = hand, fontFamily = Fonts.Hand, fontSize = 15.sp) }
                 }
             }
             if (form.showNextButton) {
                 Image(
                     painterResource(R.drawable.ic_widget_next), null,
-                    Modifier.size(20.dp).align(Alignment.BottomEnd), colorFilter = ColorFilter.tint(accent),
+                    Modifier.padding(8.dp).size(16.dp).align(if (form.style == WidgetStyle.ROTATING) Alignment.CenterEnd else Alignment.BottomEnd).alpha(0.6f),
+                    colorFilter = ColorFilter.tint(accent),
                 )
             }
         }

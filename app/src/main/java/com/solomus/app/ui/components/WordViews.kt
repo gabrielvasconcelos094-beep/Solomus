@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.solomus.app.data.db.WordFull
 import com.solomus.app.domain.catalogNumber
 import com.solomus.app.ui.theme.CollectionColors
@@ -55,11 +56,11 @@ fun WordListRow(item: WordFull, number: Int?, onClick: () -> Unit, modifier: Mod
             .padding(vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Text(
-                number?.let { catalogNumber(it) } ?: "",
-                style = t.mono.copy(fontSize = t.mono.fontSize * 0.85f),
-                color = p.inkFaint,
-                modifier = Modifier.widthIn(min = 54.dp).padding(top = 9.dp),
+            // Numeração escrita à mão na coluna da margem.
+            HandNote(
+                number?.toString() ?: "",
+                Modifier.widthIn(min = 44.dp).padding(top = 6.dp),
+                color = p.inkFaint, rotation = -3f, size = 19.sp,
             )
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -74,7 +75,10 @@ fun WordListRow(item: WordFull, number: Int?, onClick: () -> Unit, modifier: Mod
                 }
                 val meta = listOfNotNull(item.language?.name, item.word.originalScript).joinToString("  ·  ")
                 if (meta.isNotEmpty()) {
-                    Text(meta, style = t.titleItalic.copy(fontSize = t.titleItalic.fontSize * 0.78f), color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        item.language?.let { LanguageSeal(it, color = p.inkFaint); Spacer(Modifier.width(7.dp)) }
+                        Text(meta, style = t.titleItalic.copy(fontSize = t.titleItalic.fontSize * 0.78f), color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 item.summary()?.let {
                     Spacer(Modifier.height(4.dp))
@@ -106,18 +110,20 @@ fun WordGridCard(item: WordFull, number: Int?, onClick: () -> Unit, modifier: Mo
         Box(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(number?.let { catalogNumber(it) } ?: "", style = t.mono.copy(fontSize = t.mono.fontSize * 0.8f), color = p.inkFaint)
+                    item.language?.let { LanguageSeal(it, color = p.secondary) }
                     Spacer(Modifier.weight(1f))
+                    HandNote(number?.let { "nº $it" } ?: "", color = p.inkFaint, size = 17.sp, rotation = 3f)
+                    Spacer(Modifier.width(4.dp))
                     if (item.word.favorite) Icon(Icons.Filled.LocalFlorist, "Favorita", Modifier.size(14.dp), tint = p.secondary)
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
                 FitText(item.word.text, t.wordMedium, p.ink, Modifier.heightIn(min = 34.dp))
                 item.language?.let {
                     Text(it.name, style = t.titleItalic.copy(fontSize = t.titleItalic.fontSize * 0.75f), color = p.inkSoft)
                 }
                 item.summary()?.let {
                     Spacer(Modifier.height(10.dp))
-                    HairLine(Modifier.width(28.dp), color = p.botanical)
+                    Box(Modifier.width(30.dp).height(4.dp).handUnderline(p.secondary.copy(alpha = 0.6f), offset = 0.dp))
                     Spacer(Modifier.height(10.dp))
                     Text(it, style = t.bodySmall.copy(fontSize = t.bodySmall.fontSize * 0.95f), color = p.inkSoft, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }

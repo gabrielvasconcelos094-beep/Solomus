@@ -7,6 +7,7 @@ import com.solomus.app.data.repo.DailyWordRepository
 import com.solomus.app.data.repo.LibraryRepository
 import com.solomus.app.data.settings.SettingsRepository
 import com.solomus.app.share.ShareCardRenderer
+import com.solomus.app.share.WordPdfRenderer
 import com.solomus.app.tts.PronunciationPlayer
 import com.solomus.app.widget.Advance
 import com.solomus.app.widget.WidgetUpdater
@@ -14,7 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
@@ -31,6 +31,7 @@ class AppContainer(app: Application) {
     val widgetUpdater by lazy { WidgetUpdater(app, database, settings) }
     val pronunciation by lazy { PronunciationPlayer(app) }
     val shareCards by lazy { ShareCardRenderer(app) }
+    val pdf by lazy { WordPdfRenderer(app) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 
@@ -44,7 +45,7 @@ class SolomusApp : Application() {
         container = AppContainer(this)
         // Quando a biblioteca muda com o app aberto, os widgets são redesenhados
         // (sem avançar a palavra), para refletir edições, exclusões e a primeira palavra.
-        combine(container.library.observeWords(), container.library.observeCollections()) { w, c -> w.size to c.size }
+        container.database.wordDao().observeChangeStamp()
             .drop(1)
             .debounce(700)
             .onEach { runCatching { container.widgetUpdater.refreshAll(Advance.NONE) } }

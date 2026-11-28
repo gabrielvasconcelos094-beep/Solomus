@@ -3,22 +3,12 @@ package com.solomus.app.share
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
-import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
-import com.solomus.app.R
 import com.solomus.app.data.settings.ThemeKey
+import com.solomus.app.domain.LanguageNames
+import com.solomus.app.ui.components.Botanical
+import com.solomus.app.util.Dates
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.random.Random
 
 data class ShareCardContent(
     val word: String,
@@ -28,139 +18,114 @@ data class ShareCardContent(
     val definition: String?,
     val translation: String?,
     val catalogLabel: String?,
+    /** Quando verdadeiro, o cartão traz uma tradução ou significado breve. */
     val includeDefinition: Boolean,
+    val languageCode: String? = null,
+    val collectedAt: Long? = null,
+    val artSeed: Long = 0,
 )
 
 /**
- * Gera um cartão de herbário (1080×1350) com a identidade do Solomus: papel, ramo botânico,
- * palavra em Cormorant, etiqueta de catalogação. Tudo desenhado localmente.
+ * Cartão em imagem (1080×1350): uma página de caderno concisa — a palavra em destaque,
+ * o idioma, a grafia original e, no máximo, uma tradução ou significado breve.
+ * A ficha completa fica para o PDF (ver [WordPdfRenderer]).
  */
 class ShareCardRenderer(private val context: Context) {
-
-    private data class CardColors(val paper: Int, val ink: Int, val soft: Int, val accent: Int, val ornament: Int, val rule: Int)
-
-    private fun colorsFor(theme: ThemeKey) = when (theme) {
-        ThemeKey.HERBARIO -> CardColors(0xFFF3EEE2.toInt(), 0xFF2B2E24.toInt(), 0xFF6A6F5C.toInt(), 0xFF5E6E4E.toInt(), 0xFF8A9A74.toInt(), 0xFFCFC8B2.toInt())
-        ThemeKey.PAPEL -> CardColors(0xFFEFE4CC.toInt(), 0xFF3B2E22.toInt(), 0xFF7D6A54.toInt(), 0xFF8A5F3C.toInt(), 0xFFA88A62.toInt(), 0xFFD2BF9C.toInt())
-        ThemeKey.OLIVA -> CardColors(0xFFF2EEDF.toInt(), 0xFF2F2F1E.toInt(), 0xFF6E6A4C.toInt(), 0xFF6B6B2E.toInt(), 0xFF8E8C52.toInt(), 0xFFD5CDB0.toInt())
-        ThemeKey.TERRACOTA -> CardColors(0xFFF5EDE3.toInt(), 0xFF3A2A22.toInt(), 0xFF83675A.toInt(), 0xFFA4553A.toInt(), 0xFFC07A5C.toInt(), 0xFFE0CDBE.toInt())
-        ThemeKey.EDITORIAL -> CardColors(0xFFF6F5F1.toInt(), 0xFF1E1E1C.toInt(), 0xFF6B6A64.toInt(), 0xFF8A3B33.toInt(), 0xFF9C9A92.toInt(), 0xFFDAD8D0.toInt())
-        ThemeKey.NOTURNO -> CardColors(0xFF1C211B.toInt(), 0xFFEAE4D2.toInt(), 0xFFA9A68F.toInt(), 0xFFB3C196.toInt(), 0xFF7F8E6C.toInt(), 0xFF3A4236.toInt())
-    }
-
-    private fun font(id: Int, fallback: Typeface): Typeface =
-        runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: fallback
 
     fun render(content: ShareCardContent, theme: ThemeKey): Bitmap {
         val w = 1080
         val h = 1350
-        val c = colorsFor(theme)
+        val k = PrintKit(context, theme)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(c.paper)
-        drawGrain(canvas, w, h, c.ink)
+        val marginX = 120f
+        k.drawPage(canvas, w.toFloat(), h.toFloat(), dotStep = 54f, marginX = marginX, grain = 9000)
 
-        val margin = 96f
-        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.rule; strokeWidth = 2f }
-        // Moldura de folha de herbário
-        canvas.drawRect(RectF(48f, 48f, w - 48f, h - 48f), Paint(rulePaint).apply { style = Paint.Style.STROKE })
+        // Fita adesiva prendendo o cartão
+        k.drawTape(canvas, w / 2f, 64f, 230f, 62f, -3f)
 
-        // Ramo botânico no canto superior direito
-        ContextCompat.getDrawable(context, R.drawable.botanical_sprig)?.mutate()?.let { d ->
-            d.colorFilter = PorterDuffColorFilter(c.ornament, PorterDuff.Mode.SRC_IN)
-            d.setBounds(w - 420, 80, w - 80, 500)
-            d.alpha = 210
-            d.draw(canvas)
-        }
+        val left = marginX + 70f
+        val right = w - 90f
+        val avail = (right - left).toInt()
 
-        val serif = font(R.font.cormorant_semibold, Typeface.SERIF)
-        val serifItalic = font(R.font.cormorant_italic, Typeface.create(Typeface.SERIF, Typeface.ITALIC))
-        val body = font(R.font.ebgaramond_regular, Typeface.SERIF)
-        val sans = font(R.font.inter_medium, Typeface.SANS_SERIF)
-        val mono = font(R.font.jetbrains_mono_regular, Typeface.MONOSPACE)
-
-        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sans; textSize = 28f; color = c.soft; letterSpacing = 0.22f
-        }
-        canvas.drawText("SOLOMUS · HERBÁRIO DE PALAVRAS", margin, 150f, labelPaint)
+        // Cabeçalho
+        canvas.drawText("SOLOMUS", left, 190f, k.paint(k.sans, 26f, k.faint, 0.3f))
+        canvas.drawText("caderno de palavras", left, 236f, k.paint(k.hand, 40f, k.secondary))
         content.catalogLabel?.let {
-            canvas.drawText(it, margin, 200f, TextPaint(labelPaint).apply { typeface = mono; letterSpacing = 0.05f; color = c.accent })
+            val p = k.paint(k.hand, 46f, k.faint)
+            val label = it.replace("Nº ", "nº ")
+            canvas.save(); canvas.rotate(4f, right, 200f)
+            canvas.drawText(label, right - p.measureText(label), 210f, p)
+            canvas.restore()
         }
 
-        // Palavra: tamanho ajustado à largura disponível
-        val wordPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = serif; color = c.ink }
-        val available = w - margin * 2
-        var size = 190f
-        wordPaint.textSize = size
-        while (size > 70f && wordPaint.measureText(content.word) > available) {
-            size -= 6f; wordPaint.textSize = size
+        // Idioma: selo + nome + endônimo
+        var y = 470f
+        content.language?.let { name ->
+            val code = LanguageNames.mark(content.languageCode, name)
+            val sealW = k.drawSeal(canvas, code, left, y, 28f)
+            val lp = k.paint(k.sans, 28f, k.secondary, 0.22f)
+            canvas.drawText(name.uppercase(), left + sealW + 22f, y, lp)
+            LanguageNames.endonym(content.languageCode)?.takeIf { !it.equals(name, true) }?.let { endo ->
+                canvas.drawText(endo, left + sealW + 22f + lp.measureText(name.uppercase()) + 22f, y, k.paint(k.italic, 40f, k.soft))
+            }
+            y += 40f
         }
-        val wordLayout = staticLayout(content.word, wordPaint, available.toInt(), maxLines = 3)
-        var y = 560f - wordLayout.height / 2f
-        canvas.save(); canvas.translate(margin, y); wordLayout.draw(canvas); canvas.restore()
-        y += wordLayout.height + 36f
 
-        val metaLine = listOfNotNull(content.language, content.originalScript).joinToString("  ·  ")
-        if (metaLine.isNotBlank()) {
-            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = serifItalic; textSize = 52f; color = c.soft }
-            val l = staticLayout(metaLine, p, available.toInt(), 2)
-            canvas.save(); canvas.translate(margin, y); l.draw(canvas); canvas.restore()
-            y += l.height + 16f
+        // A palavra: ajusta-se à largura, nunca quebra no meio
+        val wordPaint = k.paint(k.display, 200f, k.ink)
+        while (wordPaint.textSize > 70f && wordPaint.measureText(content.word) > avail) wordPaint.textSize -= 4f
+        val wordLayout = k.layout(content.word, wordPaint, avail, maxLines = 3, spacing = 0.95f)
+        canvas.save(); canvas.translate(left, y); wordLayout.draw(canvas); canvas.restore()
+        y += wordLayout.height + 20f
+
+        val script = listOfNotNull(content.originalScript).joinToString()
+        if (script.isNotBlank()) {
+            val l = k.layout(script, k.paint(k.italic, 64f, k.soft), avail, 2)
+            canvas.save(); canvas.translate(left, y); l.draw(canvas); canvas.restore()
+            y += l.height + 10f
         }
         content.ipa?.let {
-            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = mono; textSize = 38f; color = c.accent }
-            canvas.drawText("/${it.trim('/', '[', ']')}/", margin, y + 40f, p)
-            y += 72f
+            canvas.drawText("/${it.trim('/', '[', ']')}/", left, y + 44f, k.paint(k.mono, 36f, k.accent))
+            y += 70f
         }
+        k.drawHandLine(canvas, left, y + 30f, 180f, k.secondary, 5f)
+        y += 90f
 
-        if (content.includeDefinition && (content.definition != null || content.translation != null)) {
-            y += 30f
-            canvas.drawLine(margin, y, margin + 160f, y, Paint(rulePaint).apply { color = c.ornament; strokeWidth = 3f })
-            y += 56f
-            val text = buildString {
-                content.translation?.let { append(it) }
-                if (content.translation != null && content.definition != null) append(" — ")
-                content.definition?.let { append(it) }
+        // Significado breve (nunca a definição inteira)
+        if (content.includeDefinition) {
+            val brief = content.translation?.let { briefOf(it, 80) } ?: briefOf(content.definition)
+            brief?.let {
+                val l = k.layout("“$it”", k.paint(k.italic, 58f, k.ink), (avail * 0.82f).toInt(), 3)
+                canvas.save(); canvas.translate(left, y); l.draw(canvas); canvas.restore()
             }
-            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = body; textSize = 44f; color = c.ink }
-            val maxLines = ((h - 240f - y) / (p.fontSpacing * 1.1f)).toInt().coerceIn(1, 8)
-            val l = staticLayout(text, p, available.toInt(), maxLines)
-            canvas.save(); canvas.translate(margin, y); l.draw(canvas); canvas.restore()
         }
 
-        // Etiqueta de rodapé
-        val footer = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = serifItalic; textSize = 34f; color = c.soft }
-        canvas.drawLine(margin, h - 170f, w - margin, h - 170f, rulePaint)
-        canvas.drawText("recolhida no caderno de palavras", margin, h - 110f, footer)
+        // Ilustração e assinatura
+        k.drawArt(canvas, Botanical.forSeed(content.artSeed), w - 400, h - 470, 330, alpha = 235)
+        val foot = h - 110f
+        content.collectedAt?.let {
+            val p = k.paint(k.hand, 42f, k.soft)
+            canvas.save(); canvas.rotate(-2f, left, foot)
+            canvas.drawText("recolhida em ${Dates.long(it)}", left, foot, p)
+            canvas.restore()
+        }
+        canvas.drawText("solomus", left, foot + 52f, k.paint(k.sans, 22f, k.faint, 0.35f))
         return bitmap
-    }
-
-    private fun staticLayout(text: String, paint: TextPaint, width: Int, maxLines: Int): StaticLayout =
-        StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setLineSpacing(0f, 1.05f)
-            .setMaxLines(maxLines)
-            .setEllipsize(android.text.TextUtils.TruncateAt.END)
-            .build()
-
-    /** Grão de papel muito sutil, determinístico. */
-    private fun drawGrain(canvas: Canvas, w: Int, h: Int, ink: Int) {
-        val random = Random(42)
-        val paint = Paint().apply { color = ink }
-        repeat(9000) {
-            paint.alpha = random.nextInt(4, 14)
-            canvas.drawPoint(random.nextFloat() * w, random.nextFloat() * h, paint)
-        }
-        paint.color = Color.TRANSPARENT
     }
 
     /** Salva o cartão no cache compartilhável e devolve o arquivo. */
     fun saveToCache(bitmap: Bitmap, name: String): File {
-        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
-        val safe = name.replace("[^\\p{L}\\p{N}_-]+".toRegex(), "_").take(40).ifBlank { "palavra" }
-        val file = File(dir, "solomus-$safe.png")
+        val file = File(sharedDir(context), "solomus-${safeName(name)}.png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return file
     }
 }
+
+internal fun sharedDir(context: Context): File {
+    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+    dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
+    return dir
+}
+
+internal fun safeName(name: String) = name.replace("[^\\p{L}\\p{N}_-]+".toRegex(), "_").take(40).ifBlank { "palavra" }

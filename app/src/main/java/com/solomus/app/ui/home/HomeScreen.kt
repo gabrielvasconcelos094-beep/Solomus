@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -56,6 +57,10 @@ import com.solomus.app.ui.components.Botanical
 import com.solomus.app.ui.components.BotanicalArt
 import com.solomus.app.ui.components.BotanicalSymbol
 import com.solomus.app.ui.components.EmptyState
+import com.solomus.app.ui.components.HandNote
+import com.solomus.app.ui.components.LanguageLine
+import com.solomus.app.ui.components.LeaderRow
+import com.solomus.app.ui.components.Tape
 import com.solomus.app.ui.components.GhostButton
 import com.solomus.app.ui.components.HairLine
 import com.solomus.app.ui.components.InkButton
@@ -153,7 +158,7 @@ fun HomeScreen(
             bottom = contentPadding.calculateBottomPadding() + 96.dp,
         ),
     ) {
-        // ----- Mancha de capa -----
+        // ----- Folha de rosto do caderno -----
         item(key = "masthead") {
             Column(Modifier.statusBarsPadding().padding(top = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,26 +167,35 @@ fun HomeScreen(
                     Text("VOL. I · ${LocalDate.now().year}", style = t.mono.copy(fontSize = 11.sp), color = p.inkFaint)
                 }
                 Spacer(Modifier.height(10.dp))
-                HairLine(Modifier.fillMaxWidth(), color = p.ink.copy(alpha = 0.6f))
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    BotanicalArt(Botanical.SPRIG, 150.dp, Modifier.align(Alignment.TopEnd), alpha = 0.75f)
-                    Column(Modifier.padding(top = 36.dp, end = 64.dp)) {
+                HairLine(Modifier.fillMaxWidth(), color = p.ink.copy(alpha = 0.55f))
+                Spacer(Modifier.height(3.dp))
+                HairLine(Modifier.fillMaxWidth(), color = p.ink.copy(alpha = 0.25f))
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    BotanicalArt(Botanical.QUILL, 128.dp, Modifier.align(Alignment.TopEnd), alpha = 0.9f)
+                    Column(Modifier.padding(top = 44.dp, end = 64.dp)) {
                         Text(
                             "Solomus",
                             style = t.wordHero.copy(fontSize = 76.sp, fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic),
                             color = p.ink,
                         )
                         Spacer(Modifier.height(10.dp))
-                        Text("um herbário de palavras", style = t.titleItalic, color = p.inkSoft)
+                        Text("caderno de palavras recolhidas", style = t.titleItalic, color = p.inkSoft, modifier = Modifier.padding(end = 40.dp))
                     }
                 }
+                Spacer(Modifier.height(26.dp))
+                // "Este caderno pertence a…", como na primeira folha de um caderno de verdade.
+                LeaderRow(
+                    leading = { SmallCaps("este caderno pertence a") },
+                    trailing = "",
+                )
+                HandNote("quem recolhe palavras pelo caminho", Modifier.padding(start = 6.dp, top = 2.dp), color = p.accent, rotation = -1.5f)
                 Spacer(Modifier.height(22.dp))
                 Text(
                     "“" + inscriptions[(LocalDate.now().toEpochDay() % inscriptions.size).toInt()] + "”",
                     style = t.quote, color = p.inkSoft,
                 )
                 Spacer(Modifier.height(22.dp))
-                HairLine(Modifier.fillMaxWidth())
+                OrnamentDivider()
             }
         }
 
@@ -203,13 +217,11 @@ fun HomeScreen(
         // ----- Contagem -----
         item(key = "count") {
             Row(Modifier.padding(vertical = 22.dp), verticalAlignment = Alignment.Bottom) {
-                Text("${state.total}", style = t.wordHero.copy(fontSize = 54.sp), color = p.accent)
+                Text("${state.total}", style = t.wordHero.copy(fontSize = 56.sp), color = p.accent)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.padding(bottom = 6.dp)) {
                     Text(if (state.total == 1) "palavra guardada" else "palavras guardadas", style = t.titleItalic, color = p.ink)
-                    state.firstAddedAt?.let {
-                        Text("desde ${Dates.monthYear(it)}", style = t.metaSmall, color = p.inkFaint)
-                    }
+                    state.firstAddedAt?.let { HandNote("desde ${Dates.monthYear(it)}", color = p.inkSoft, rotation = 0f, size = 18.sp) }
                 }
             }
         }
@@ -252,7 +264,7 @@ fun HomeScreen(
 
         // ----- Capítulos -----
         item(key = "chapters") {
-            SectionLabel("Capítulos") {
+            SectionLabel("Sumário") {
                 Text(
                     "ver todos", style = t.metaSmall, color = p.accent,
                     modifier = Modifier.clickable(role = Role.Button, onClick = openCollections).padding(8.dp),
@@ -281,67 +293,76 @@ fun HomeScreen(
 private fun FeaturedCard(w: WordFull, number: Int?, onClick: () -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
-    PaperCard(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Em destaque: " + w.a11y() },
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 24.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SmallCaps(w.language?.name ?: "Palavra", color = p.secondary)
-            Spacer(Modifier.weight(1f))
-            number?.let { Text(catalogNumber(it), style = t.mono.copy(fontSize = 11.sp), color = p.inkFaint) }
-        }
-        Spacer(Modifier.height(18.dp))
-        FitText(w.word.text, t.wordHero, p.ink)
-        val sub = listOfNotNull(w.word.originalScript, w.word.transliteration).joinToString("  ·  ")
-        if (sub.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(sub, style = t.titleItalic, color = p.inkSoft)
-        }
-        w.word.ipa?.let {
-            Spacer(Modifier.height(6.dp))
-            Text("/${it.trim('/', '[', ']')}/", style = t.mono, color = p.accent)
-        }
-        w.summary()?.let {
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        PaperCard(
+            modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Em destaque: " + w.a11y() },
+            onClick = onClick,
+            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                w.language?.let { LanguageLine(it) } ?: SmallCaps("Palavra", color = p.secondary)
+                Spacer(Modifier.weight(1f))
+                number?.let { HandNote(catalogNumber(it).replace("Nº ", "nº "), color = p.inkFaint, size = 18.sp, rotation = 3f) }
+            }
             Spacer(Modifier.height(16.dp))
-            Text(it, style = t.body, color = p.inkSoft, maxLines = 3)
+            FitText(w.word.text, t.wordHero, p.ink)
+            val sub = listOfNotNull(w.word.originalScript, w.word.transliteration).joinToString("  ·  ")
+            if (sub.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(sub, style = t.titleItalic, color = p.inkSoft)
+            }
+            w.word.ipa?.let {
+                Spacer(Modifier.height(6.dp))
+                Text("/${it.trim('/', '[', ']')}/", style = t.mono, color = p.accent)
+            }
+            w.summary()?.let {
+                Spacer(Modifier.height(16.dp))
+                Text(it, style = t.body, color = p.inkSoft, maxLines = 3)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HandNote("abrir a ficha", color = p.accent, rotation = 0f, size = 19.sp)
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = p.accent, modifier = Modifier.padding(top = 1.dp).width(16.dp))
+            }
         }
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("abrir a ficha", style = t.metaSmall, color = p.accent)
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = p.accent, modifier = Modifier.padding(top = 1.dp).width(16.dp))
-        }
+        // Fita adesiva prendendo a ficha à página.
+        Tape(Modifier.align(Alignment.TopCenter).offset(y = (-10).dp), rotation = -3f)
     }
 }
 
+/** Capítulo como linha de sumário: numeral romano, título, pontilhado de guia e número de palavras. */
 @Composable
 fun ChapterRow(index: Int, item: CollectionWithCount, onClick: () -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
     val color = CollectionColors.of(item.collection.colorKey)
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Capítulo ${Roman.of(index)}, ${item.collection.name}, ${item.wordCount} palavras"
             }
-            .padding(vertical = 16.dp),
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Roman.of(index), style = t.titleItalic, color = color, modifier = Modifier.width(52.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.collection.name, style = t.wordSmall, color = p.ink)
-                item.collection.description?.let {
-                    Text(it, style = t.metaSmall, color = p.inkSoft, maxLines = 1)
-                }
+        Text(Roman.of(index), style = t.titleItalic, color = color, modifier = Modifier.width(46.dp).padding(top = 2.dp))
+        Column(Modifier.weight(1f)) {
+            LeaderRow(
+                leading = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BotanicalSymbol.fromKey(item.collection.symbolKey)?.let {
+                            SymbolIcon(it, color, 18.dp); Spacer(Modifier.width(8.dp))
+                        }
+                        Text(item.collection.name, style = t.wordSmall, color = p.ink, maxLines = 2)
+                    }
+                },
+                trailing = "${item.wordCount}",
+            )
+            item.collection.description?.let {
+                Text(it, style = t.bodySmall.copy(fontStyle = FontStyle.Italic), color = p.inkSoft, maxLines = 2, modifier = Modifier.padding(top = 2.dp, end = 32.dp))
             }
-            BotanicalSymbol.fromKey(item.collection.symbolKey)?.let {
-                SymbolIcon(it, color, 22.dp, Modifier.padding(horizontal = 10.dp))
-            }
-            Text("${item.wordCount}", style = t.mono, color = p.inkFaint)
         }
     }
-    HairLine(Modifier.fillMaxWidth())
 }

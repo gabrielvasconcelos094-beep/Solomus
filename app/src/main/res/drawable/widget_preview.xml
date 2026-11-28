@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/widget_bg_herbario"/>
-    <item android:drawable="@drawable/botanical_sprig" android:gravity="end|top" android:width="72dp" android:height="72dp"
-        android:top="8dp" android:right="8dp"/>
+    <item android:drawable="@drawable/widget_bg_caderno"/>
+    <item android:drawable="@drawable/art_sprig_ink" android:gravity="center" android:width="56dp" android:height="56dp"/>
 </layer-list>

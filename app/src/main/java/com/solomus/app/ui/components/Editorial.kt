@@ -124,10 +124,10 @@ fun OrnamentDivider(modifier: Modifier = Modifier) {
         HairLine(modifier.fillMaxWidth()); return
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Image(
-            painterResource(R.drawable.botanical_divider), contentDescription = null,
-            colorFilter = ColorFilter.tint(p.botanical), modifier = Modifier.width(220.dp).height(22.dp),
-        )
+        Box(Modifier.width(220.dp).height(22.dp)) {
+            Image(painterResource(R.drawable.art_divider_wash), null, Modifier.matchParentSize(), colorFilter = ColorFilter.tint(p.wash))
+            Image(painterResource(R.drawable.art_divider_ink), null, Modifier.matchParentSize(), colorFilter = ColorFilter.tint(p.pen.copy(alpha = 0.8f)))
+        }
     }
 }
 
@@ -147,9 +147,13 @@ fun FolioHeader(
             BotanicalArt(art, 108.dp, Modifier.align(Alignment.TopEnd).padding(top = 4.dp), alpha = 0.55f)
         }
         Column(Modifier.padding(end = if (art != null) 72.dp else 0.dp)) {
-            SmallCaps(eyebrow, color = p.secondary)
-            Spacer(Modifier.height(10.dp))
-            Text(title, style = t.title.copy(fontSize = t.title.fontSize * 1.25f), color = p.ink, modifier = Modifier.semantics { heading() })
+            HandNote(eyebrow.lowercase(), color = p.secondary, rotation = -1.5f)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                title, style = t.title.copy(fontSize = t.title.fontSize * 1.25f), color = p.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            Box(Modifier.padding(top = 4.dp).width(64.dp).height(6.dp).handUnderline(p.secondary.copy(alpha = 0.55f), offset = 0.dp))
             if (subtitle != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(subtitle, style = t.titleItalic.copy(fontSize = t.titleItalic.fontSize * 0.82f), color = p.inkSoft)
@@ -171,14 +175,22 @@ fun PaperCard(
 ) {
     val p = Solomus.palette
     val style = Solomus.appearance.cardStyle
-    val shape = RoundedCornerShape(if (style == CardStyle.MINIMAL) 2.dp else 14.dp)
+    val shape = RoundedCornerShape(
+        when (style) {
+            CardStyle.MINIMAL -> 2.dp
+            CardStyle.INDEX -> 3.dp
+            else -> 14.dp
+        },
+    )
     val bg = when (style) {
+        CardStyle.INDEX -> p.surfaceRaised
         CardStyle.PAPER -> p.surface
         CardStyle.SOLID -> p.paperDeep
         CardStyle.MINIMAL -> Color.Transparent
     }
     val border = when (style) {
         CardStyle.PAPER -> BorderStroke(1.dp, p.rule)
+        CardStyle.INDEX -> BorderStroke(0.8.dp, p.rule.copy(alpha = 0.8f))
         else -> null
     }
     Surface(
@@ -186,10 +198,25 @@ fun PaperCard(
         shape = shape,
         color = bg,
         border = border,
+        shadowElevation = if (style == CardStyle.INDEX) 1.5.dp else 0.dp,
         onClick = onClick ?: {},
         enabled = onClick != null,
     ) {
-        Box {
+        Box(
+            if (style == CardStyle.INDEX) {
+                // Ficha de arquivo: filete duplo no topo, na cor da margem.
+                Modifier.drawBehind {
+                    drawRect(p.margin.copy(alpha = 0.75f), size = androidx.compose.ui.geometry.Size(size.width, 2.5.dp.toPx()))
+                    drawRect(
+                        p.margin.copy(alpha = 0.35f),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, 5.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()),
+                    )
+                }
+            } else {
+                Modifier
+            },
+        ) {
             if (accent != null) {
                 Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(36.dp).background(accent))
             }

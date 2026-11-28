@@ -1,14 +1,26 @@
-# Solomus — um herbário literário de palavras
+# Solomus — caderno literário de palavras
 
-Aplicativo Android, nativo e offline, para recolher, catalogar e contemplar palavras encontradas em diferentes idiomas.
+Aplicativo Android, nativo e offline, para recolher, catalogar e contemplar palavras encontradas em diferentes idiomas — como o caderno de um escritor, viajante ou naturalista que percorre o mundo recolhendo palavras.
 
 O nome homenageia **Dionysios Solomos**, poeta grego evocado em *Eternidade e Um Dia* (1998), de **Theo Angelopoulos**: a imagem de um poeta que percorre povoados recolhendo palavras é a filosofia do app.
 
 <p>
 <img src="docs/screenshots/01_home.jpg" width="24%"> <img src="docs/screenshots/04_ficha.jpg" width="24%">
+<img src="docs/screenshots/02_biblioteca_lista.jpg" width="24%"> <img src="docs/screenshots/07_palavra_do_dia.jpg" width="24%">
+</p>
+<p>
+<img src="docs/screenshots/01d_home_kraft.jpg" width="24%"> <img src="docs/screenshots/04c_ficha_viagem.jpg" width="24%">
 <img src="docs/screenshots/03_biblioteca_grade.jpg" width="24%"> <img src="docs/screenshots/01c_home_noturno.jpg" width="24%">
 </p>
-<p><img src="docs/screenshots/15_widgets.jpg" width="30%"> <img src="docs/screenshots/07_palavra_do_dia.jpg" width="24%"> <img src="docs/screenshots/12_widget_ajustes.jpg" width="24%"></p>
+<p><img src="docs/screenshots/15_widgets.jpg" width="32%"> <img src="docs/screenshots/16_cartao.jpg" width="30%"> <img src="docs/screenshots/17_ficha_p1.jpg" width="30%"></p>
+
+## Linguagem visual
+
+- **Páginas de caderno**: folha lisa, pontilhada, pautada ou quadriculada, com margem dupla de lápis; fichas de arquivo com filete no topo, presas com fita adesiva de papel; bilhetes manuscritos colados; carimbo postal com a data da recolha; sumário com pontilhado de guia; fitilho marcador na navegação.
+- **Tipografia**: Cormorant Garamond (palavras), EB Garamond (leitura), Inter (rótulos), JetBrains Mono (IPA) e **Caveat** para anotações à mão (datas, números de catálogo, notas pessoais) — desativável.
+- **Ilustrações** (`tools/illustrations.py`): gravuras geradas em duas camadas — traço de pena com espessura variável e hachura, e aguada de aquarela levemente desalinhada — tingidas com as cores do tema: ramo, samambaia, ginkgo, flor do campo, dente-de-leão, oliveira, mariposa, pena de escrever, rosa dos ventos.
+- **Temas** (9): Caderno (padrão), Herbário, Papel antigo, Oliva, Terracota, Editorial, Kraft, Viagem e Noturno; estilos de cartão Ficha, Folha, Cartão e Mínimo.
+- **Idiomas sem bandeiras**: bandeiras representam Estados, não línguas (latim, grego antigo, línguas indígenas, línguas de muitos países). Cada idioma recebe um selo tipográfico com o código ISO 639 e o **endônimo** — o nome da língua nela mesma (Deutsch, 日本語, Ελληνικά, Latina).
 
 ## Arquitetura
 
@@ -49,13 +61,13 @@ Todas as associações usam chaves estrangeiras com `CASCADE`: excluir uma palav
 - **Palavra do dia** estável no dia, persistida, que percorre toda a biblioteca antes de repetir; navegação pelos dias anteriores.
 - **Modo contemplativo**: uma palavra por tela, anterior/próxima, ordem aleatória/sequencial, filtros por idioma/coleção, definição opcional.
 - **Estatísticas** discretas: totais, por idioma, categorias, favoritas, evolução mensal, primeira palavra.
-- **Compartilhamento**: receber texto de qualquer app (menu Compartilhar e menu de seleção de texto “Guardar no Solomus”); enviar cartão visual (PNG 1080×1350), palavra com definição ou só a palavra.
+- **Compartilhamento**: receber texto de qualquer app (menu Compartilhar e menu de seleção de texto “Guardar no Solomus”). Enviar: **cartão em imagem** conciso (palavra, idioma, grafia e um significado breve), **ficha completa em PDF** (A5, todas as informações, paginação automática, registro e carimbo), catálogo de uma coleção em PDF, ou texto.
 - **Dados**: exportar JSON completo e CSV; importar com pré-visualização, detecção de duplicatas e escolha entre mesclar (mantendo / atualizando) ou substituir; tudo em uma transação; cópia de segurança automática antes de substituir, restaurável na própria tela.
 - **Temas**: Herbário, Papel antigo, Oliva, Terracota, Editorial, Noturno; modo claro/escuro; três tipografias; três estilos de cartão; textura de papel e ornamentos opcionais.
 
 ### Widgets
 
-Quatro widgets independentes no seletor do Android: **Palavra isolada** (só a palavra), **Palavra editorial**, **Coleção rotativa** e **Orgânico ilustrado**. Cada instância tem sua configuração: modelo, tema (os seis + dois transparentes), intervalo (30 min a 24 h), ordem aleatória/sequencial, só favoritas, coleção, idioma, numeração e botão de avanço.
+Quatro widgets compactos no seletor do Android: **Palavra isolada** (2×1, só a palavra), **Palavra editorial** (3×1, margem de caderno, idioma e grafia), **Coleção rotativa** (3×1) e **Orgânico ilustrado** (2×2, gravura em tinta e aguada). Cada instância tem sua configuração: modelo, tema (os seis + dois transparentes), intervalo (30 min a 24 h), ordem aleatória/sequencial, só favoritas, coleção, idioma, numeração e botão de avanço.
 
 - Troca automática via `PeriodicWorkRequest` por widget (o WorkManager persiste e restaura após reinicializar); `updatePeriodMillis` como reserva; a decisão de avançar é baseada em tempo e idempotente.
 - `WidgetBootReceiver` redesenha após reinicialização, atualização do app e mudança de fuso.
@@ -65,7 +77,7 @@ Quatro widgets independentes no seletor do Android: **Palavra isolada** (só a p
 ## Testes
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 67 testes (JVM + Robolectric)
+./gradlew :app:testDebugUnitTest   # 70 testes (JVM + Robolectric)
 ./gradlew :app:lintDebug
 ./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'   # capturas em app/build/outputs/roborazzi
 ```
@@ -84,8 +96,8 @@ adb install app/build/outputs/apk/release/app-release.apk
 
 Sem as propriedades `SOLOMUS_STORE_FILE`, `SOLOMUS_STORE_PASSWORD`, `SOLOMUS_KEY_ALIAS`, `SOLOMUS_KEY_PASSWORD`, o release é assinado com a chave de depuração. O build de depuração usa o id `com.solomus.app.debug` e pode ser instalado ao lado do release.
 
-As ilustrações botânicas são geradas por `tools/botanical.py` (`python3 tools/botanical.py app/src/main/res/drawable`).
+As ilustrações são geradas por `tools/illustrations.py` (`python3 tools/illustrations.py app/src/main/res/drawable`).
 
 ## Créditos
 
-Fontes Cormorant Garamond, EB Garamond, Inter e JetBrains Mono, sob a SIL Open Font License 1.1 (licenças em `app/src/main/assets/licenses/`).
+Fontes Cormorant Garamond, EB Garamond, Inter, JetBrains Mono e Caveat, sob a SIL Open Font License 1.1 (licenças em `app/src/main/assets/licenses/`).

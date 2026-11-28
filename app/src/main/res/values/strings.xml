@@ -18,6 +18,7 @@
     <string name="widget_empty_filter">Nenhuma palavra neste filtro. Toque para ajustar.</string>
     <string name="widget_sample_word" translatable="false">Komorebi</string>
     <string name="widget_sample_language" translatable="false">JAPONÊS</string>
+    <string name="widget_sample_language_hand" translatable="false">japonês</string>
     <string name="widget_sample_original" translatable="false">木漏れ日</string>
     <string name="widget_sample_number" translatable="false">Nº 017</string>
     <string name="widget_sample_position" translatable="false">12 / 48</string>

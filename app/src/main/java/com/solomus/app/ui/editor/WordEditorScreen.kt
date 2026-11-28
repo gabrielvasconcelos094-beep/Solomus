@@ -58,7 +58,7 @@ import com.solomus.app.ui.components.SectionLabel
 import com.solomus.app.ui.components.SmallCaps
 import com.solomus.app.ui.components.Tag
 import com.solomus.app.ui.components.UnderlineField
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.solomusViewModel
 import com.solomus.app.ui.theme.CollectionColors
 import com.solomus.app.ui.theme.Solomus
@@ -159,7 +159,7 @@ fun WordEditorScreen(
         }, onError = actions::message)
     }
 
-    Column(Modifier.fillMaxSize().paper().imePadding()) {
+    Column(Modifier.fillMaxSize().notebookPage().imePadding()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundAction(Icons.Outlined.Close, "Fechar sem salvar", onClose)
             Spacer(Modifier.weight(1f))

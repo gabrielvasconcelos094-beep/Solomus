@@ -7,7 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -69,7 +72,7 @@ import com.solomus.app.domain.TextNormalizer
 import com.solomus.app.ui.collections.CollectionDetailScreen
 import com.solomus.app.ui.collections.CollectionsScreen
 import com.solomus.app.ui.components.HairLine
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.contemplative.ContemplativeScreen
 import com.solomus.app.ui.daily.DailyWordScreen
 import com.solomus.app.ui.editor.QuickAddSheet
@@ -159,7 +162,7 @@ fun SolomusRoot(container: AppContainer, incomingIntent: Intent?, onIntentHandle
                 ) { AddButton { actions.openQuickAdd(null) } }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().paper()) {
+            Box(Modifier.fillMaxSize().notebookPage()) {
                 SolomusNavHost(nav, PaddingValues(bottom = padding.calculateBottomPadding()))
             }
         }
@@ -192,9 +195,9 @@ private fun handleIntent(intent: Intent, nav: NavHostController, actions: AppAct
             val data = intent.data ?: return
             if (data.scheme != "solomus") return
             when (data.host) {
-                "word" -> data.lastPathSegment?.toLongOrNull()?.let { id ->
-                    nav.navigate(Routes.word(id)) { launchSingleTop = true }
-                }
+                // Sem launchSingleTop: a rota "word/{id}" é a mesma para todas as palavras,
+                // e reaproveitá-la manteria a ficha anterior na tela.
+                "word" -> data.lastPathSegment?.toLongOrNull()?.let { id -> nav.navigate(Routes.word(id)) }
                 "add" -> actions.openQuickAdd(null)
                 "daily" -> nav.navigate(Tab.DAILY.route) { launchSingleTop = true }
             }
@@ -209,10 +212,11 @@ private fun SolomusNavHost(nav: NavHostController, padding: PaddingValues) {
     NavHost(
         navController = nav,
         startDestination = Tab.HOME.route,
-        enterTransition = { fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 24 } },
-        exitTransition = { fadeOut(tween(180)) },
-        popEnterTransition = { fadeIn(tween(220)) },
-        popExitTransition = { fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 24 } },
+        // Virar a página: a nova folha desliza levemente da direita; ao voltar, sai pela direita.
+        enterTransition = { fadeIn(tween(280)) + slideInHorizontally(tween(320)) { it / 10 } },
+        exitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { -it / 20 } },
+        popEnterTransition = { fadeIn(tween(260)) + slideInHorizontally(tween(320)) { -it / 20 } },
+        popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { it / 10 } },
     ) {
         composable(Tab.HOME.route) {
             HomeScreen(
@@ -283,28 +287,49 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
     Column(Modifier.fillMaxWidth().background(p.paper)) {
-        HairLine(Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp)) {
+        // borda superior: filete duplo, como o pé de página de um caderno
+        HairLine(Modifier.fillMaxWidth(), color = p.rule)
+        Spacer(Modifier.height(2.dp))
+        HairLine(Modifier.fillMaxWidth(), color = p.rule.copy(alpha = 0.5f))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp)) {
             Tab.entries.forEach { tab ->
                 val selected = tab == current
-                Column(
+                Box(
                     Modifier
                         .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = 62.dp)
                         .clickable(role = Role.Tab) { onSelect(tab) }
-                        .semantics { this.selected = selected; contentDescription = tab.label }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .semantics { this.selected = selected; contentDescription = tab.label },
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    Icon(tab.icon, null, tint = if (selected) p.accent else p.inkFaint, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Text(tab.label, style = t.metaSmall.copy(fontSize = t.metaSmall.fontSize * 0.92f), color = if (selected) p.ink else p.inkFaint, maxLines = 1)
-                    Spacer(Modifier.height(3.dp))
-                    Box(Modifier.size(4.dp).clip(CircleShape).background(if (selected) p.secondary else p.paper))
+                    // Fitilho marcador de página na seção atual.
+                    androidx.compose.animation.AnimatedVisibility(selected, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it }) {
+                        Ribbon(p.secondary)
+                    }
+                    Column(Modifier.padding(top = 12.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(tab.icon, null, tint = if (selected) p.ink else p.inkFaint, modifier = Modifier.size(21.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            tab.label,
+                            style = if (selected) t.hand.copy(fontSize = 17.sp, lineHeight = 17.sp) else t.metaSmall.copy(fontSize = 11.sp, lineHeight = 17.sp),
+                            color = if (selected) p.ink else p.inkFaint, maxLines = 1,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** Fitilho de cetim com ponta em "V", como o marcador costurado de um caderno. */
+@Composable
+private fun Ribbon(color: androidx.compose.ui.graphics.Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(width = 12.dp, height = 10.dp)) {
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height)
+            lineTo(size.width / 2, size.height * 0.6f); lineTo(0f, size.height); close()
+        }
+        drawPath(path, color.copy(alpha = 0.9f))
     }
 }
 
