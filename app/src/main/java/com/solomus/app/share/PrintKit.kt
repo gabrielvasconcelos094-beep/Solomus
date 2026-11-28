@@ -1,6 +1,7 @@
 package com.solomus.app.share
 
 import android.content.Context
+import com.solomus.app.domain.RichText
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -62,6 +63,66 @@ class PrintKit(private val context: Context, theme: ThemeKey) {
             .setEllipsize(TextUtils.TruncateAt.END)
             .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
             .build()
+
+    /** Converte a definição formatada em texto com estilos para o PDF (negrito, itálico, tintas, listas). */
+    fun rich(raw: String, size: Float): CharSequence {
+        val out = android.text.SpannableStringBuilder()
+        val bold = font(R.font.ebgaramond_semibold, Typeface.create(Typeface.SERIF, Typeface.BOLD))
+        val blocks = RichText.blocks(raw)
+        blocks.forEachIndexed { index, block ->
+            val start = out.length
+            val prefix = when (val kind = block.kind) {
+                RichText.LineKind.Plain -> null
+                RichText.LineKind.Bullet -> "•"
+                is RichText.LineKind.Numbered -> "${kind.number}."
+            }
+            if (prefix != null) {
+                out.append(prefix)
+                out.setSpan(android.text.style.ForegroundColorSpan(secondary), start, out.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                out.append("\u2002")
+            }
+            block.runs.forEach { run ->
+                val s = out.length
+                out.append(run.text)
+                val e = out.length
+                val st = run.style
+                val face = when {
+                    st.bold -> bold
+                    st.italic -> bodyItalic
+                    else -> null
+                }
+                face?.let { out.setSpan(FaceSpan(it, fakeItalic = st.bold && st.italic), s, e, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                if (st.underline) out.setSpan(android.text.style.UnderlineSpan(), s, e, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (st.mark) out.setSpan(android.text.style.BackgroundColorSpan(0x8CF1DA7E.toInt()), s, e, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                st.ink?.let { ink ->
+                    out.setSpan(android.text.style.ForegroundColorSpan(inkColor(ink)), s, e, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            if (prefix != null) {
+                out.setSpan(android.text.style.LeadingMarginSpan.Standard(0, (size * 1.3f).toInt()), start, out.length, android.text.Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
+            }
+            if (index < blocks.lastIndex) out.append("\n")
+        }
+        return out
+    }
+
+    private fun inkColor(ink: RichText.Ink): Int = when (ink) {
+        RichText.Ink.AZUL -> 0xFF2F4A6B.toInt()
+        RichText.Ink.TERRACOTA -> 0xFFA4553A.toInt()
+        RichText.Ink.VINHO -> 0xFF7A3B3F.toInt()
+        RichText.Ink.MUSGO -> 0xFF55693F.toInt()
+        RichText.Ink.OCRE -> 0xFF94661C.toInt()
+    }
+
+    /** Troca a fonte de um trecho (funciona desde a API 26, ao contrário de TypefaceSpan(Typeface)). */
+    private class FaceSpan(private val face: Typeface, private val fakeItalic: Boolean) : android.text.style.MetricAffectingSpan() {
+        private fun apply(p: android.text.TextPaint) {
+            p.typeface = face
+            if (fakeItalic) p.textSkewX = -0.2f
+        }
+        override fun updateDrawState(tp: android.text.TextPaint) = apply(tp)
+        override fun updateMeasureState(tp: android.text.TextPaint) = apply(tp)
+    }
 
     /** Papel com grão e pontilhado leve. */
     fun drawPage(canvas: Canvas, w: Float, h: Float, dotStep: Float, marginX: Float?, grain: Int) {

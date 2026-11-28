@@ -173,7 +173,8 @@ fun ContemplativeScreen(collectionId: Long?, onClose: () -> Unit, openWord: (Lon
                         w.word.translation?.let { Text(it, style = t.titleItalic, color = p.ink, textAlign = TextAlign.Center) }
                         w.word.definition?.let {
                             Spacer(Modifier.height(10.dp))
-                            Text(it, style = t.body, color = p.inkSoft, textAlign = TextAlign.Center)
+                            val hasList = com.solomus.app.domain.RichText.blocks(it).any { b -> b.kind != com.solomus.app.domain.RichText.LineKind.Plain }
+                            com.solomus.app.ui.components.RichTextView(it, t.body, p.inkSoft, Modifier.fillMaxWidth(), textAlign = if (hasList) TextAlign.Start else TextAlign.Center)
                         }
                     }
                 }

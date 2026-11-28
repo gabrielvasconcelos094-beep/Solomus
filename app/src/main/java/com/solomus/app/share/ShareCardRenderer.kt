@@ -94,7 +94,7 @@ class ShareCardRenderer(private val context: Context) {
 
         // Significado breve (nunca a definição inteira)
         if (content.includeDefinition) {
-            val brief = content.translation?.let { briefOf(it, 80) } ?: briefOf(content.definition)
+            val brief = content.translation?.let { briefOf(it, 80) } ?: briefOf(com.solomus.app.domain.RichText.plain(content.definition))
             brief?.let {
                 val l = k.layout("“$it”", k.paint(k.italic, 58f, k.ink), (avail * 0.82f).toInt(), 3)
                 canvas.save(); canvas.translate(left, y); l.draw(canvas); canvas.restore()

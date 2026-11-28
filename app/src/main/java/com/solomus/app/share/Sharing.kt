@@ -1,6 +1,7 @@
 package com.solomus.app.share
 
 import android.content.ClipData
+import com.solomus.app.domain.RichText
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -18,7 +19,7 @@ object Sharing {
         if (meta.isNotBlank()) append(" (").append(meta).append(")")
         w.word.ipa?.let { append("\n/").append(it.trim('/', '[', ']')).append("/") }
         w.word.translation?.let { append("\n\n").append(it) }
-        w.word.definition?.let { append(if (w.word.translation != null) "\n" else "\n\n").append(it) }
+        RichText.plain(w.word.definition)?.let { append(if (w.word.translation != null) "\n" else "\n\n").append(it) }
         w.word.example?.let { append("\n\n“").append(it).append("”") }
         append("\n\n— recolhida no Solomus, caderno de palavras")
     }
@@ -30,7 +31,7 @@ object Sharing {
         words.sortedBy { it.word.text.lowercase() }.forEachIndexed { i, w ->
             append("\n").append(i + 1).append(". ").append(w.word.text)
             w.language?.let { append(" — ").append(it.name) }
-            (w.word.translation ?: w.word.definition)?.let { append(": ").append(it) }
+            (w.word.translation ?: RichText.plain(w.word.definition))?.let { append(": ").append(it) }
         }
         append("\n\n— ${words.size} palavra(s) do Solomus, caderno de palavras")
     }

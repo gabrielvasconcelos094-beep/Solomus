@@ -12,6 +12,7 @@ O nome homenageia **Dionysios Solomos**, poeta grego evocado em *Eternidade e Um
 <img src="docs/screenshots/01d_home_kraft.jpg" width="24%"> <img src="docs/screenshots/04c_ficha_viagem.jpg" width="24%">
 <img src="docs/screenshots/03_biblioteca_grade.jpg" width="24%"> <img src="docs/screenshots/01c_home_noturno.jpg" width="24%">
 </p>
+<p><img src="docs/screenshots/19_definicao_formatada.jpg" width="24%"> <img src="docs/screenshots/20_editor_formatacao.jpg" width="24%"></p>
 <p><img src="docs/screenshots/15_widgets.jpg" width="32%"> <img src="docs/screenshots/16_cartao.jpg" width="30%"> <img src="docs/screenshots/17_ficha_p1.jpg" width="30%"></p>
 
 ## Linguagem visual
@@ -55,6 +56,7 @@ Todas as associações usam chaves estrangeiras com `CASCADE`: excluir uma palav
 
 - **Início**: capa editorial com inscrição do dia, palavra em destaque (sorteável), contagem, recém-colhidas, capítulos.
 - **Biblioteca**: lista editorial (com cabeçalhos por letra na ordem alfabética) e grade de cartões; busca local sem acentos/maiúsculas em palavra, grafia, definição, tradução, anotação, exemplo e fonte; filtros por idioma, categoria, coleção, favoritas e recentes; ordenação recente/antiga/alfabética/aleatória.
+- **Definição formatada**: negrito, itálico, sublinhado, marca-texto, cinco cores de tinta, listas numeradas (acepções) e com marcadores, limpar formatação; pré-visualização ao vivo e modo “ler”. Guardada como marcação leve legível (`**negrito**`, `==marca==`, `{terracota:cor}`, `1.`), sem migração de banco.
 - **Cadastro rápido** (só a palavra, idioma opcional) e **ficha completa** com todos os campos opcionais, categorias, coleções, novos idiomas, aviso de duplicata.
 - **Ficha**: só os campos preenchidos; pronúncia; favoritar; editar; excluir com confirmação; compartilhar; coleções; relações manuais; “palavras próximas” sugeridas localmente; etiqueta de espécime de herbário.
 - **Coleções** como capítulos (numeração romana, cor, símbolo, descrição, data, contagem); compartilhar como texto; contemplar uma coleção.
@@ -77,7 +79,7 @@ Quatro widgets compactos no seletor do Android: **Palavra isolada** (2×1, só a
 ## Testes
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 70 testes (JVM + Robolectric)
+./gradlew :app:testDebugUnitTest   # 83 testes (JVM + Robolectric)
 ./gradlew :app:lintDebug
 ./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'   # capturas em app/build/outputs/roborazzi
 ```

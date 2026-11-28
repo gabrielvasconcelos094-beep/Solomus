@@ -1,6 +1,7 @@
 package com.solomus.app.ui.word
 
 import com.solomus.app.ui.components.FitText
+import com.solomus.app.ui.components.RichTextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -265,7 +266,7 @@ fun WordDetailScreen(
             w.translation?.let {
                 Field("Tradução") { Text(it, style = t.titleItalic.copy(fontSize = 26.sp), color = p.ink) }
             }
-            w.definition?.let { Field("Definição") { Text(it, style = t.body, color = p.ink) } }
+            w.definition?.let { Field("Definição") { RichTextView(it, t.body, p.ink) } }
             w.example?.let { Field("Exemplo") { Quote(it, null) } }
             if (w.foundSentence != null || w.source != null) {
                 Field("Onde foi encontrada") { Quote(w.foundSentence, w.source) }

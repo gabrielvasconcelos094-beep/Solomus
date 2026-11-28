@@ -1,6 +1,7 @@
 package com.solomus.app.data.backup
 
 import com.solomus.app.data.db.WordFull
+import com.solomus.app.domain.RichText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -20,7 +21,7 @@ object CsvExporter {
         for (f in words) {
             val w = f.word
             val row = listOf(
-                w.text, f.language?.name, w.originalScript, w.transliteration, w.ipa, w.definition, w.translation,
+                w.text, f.language?.name, w.originalScript, w.transliteration, w.ipa, RichText.plain(w.definition), w.translation,
                 w.note, w.example, w.foundSentence, w.source,
                 f.categories.joinToString("; ") { it.name },
                 f.collections.joinToString("; ") { it.name },

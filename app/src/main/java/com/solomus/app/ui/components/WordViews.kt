@@ -1,6 +1,7 @@
 package com.solomus.app.ui.components
 
 import androidx.compose.foundation.background
+import com.solomus.app.domain.RichText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,7 @@ import com.solomus.app.domain.catalogNumber
 import com.solomus.app.ui.theme.CollectionColors
 import com.solomus.app.ui.theme.Solomus
 
-fun WordFull.summary(): String? = word.translation ?: word.definition ?: word.note
+fun WordFull.summary(): String? = word.translation ?: RichText.plain(word.definition) ?: word.note
 
 fun WordFull.a11y(): String = buildString {
     append(word.text)

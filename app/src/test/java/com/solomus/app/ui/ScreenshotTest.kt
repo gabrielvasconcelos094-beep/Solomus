@@ -135,6 +135,27 @@ class ScreenshotTest {
         }
     }
 
+    private val richDefinition = "Anseio **profundo** e melancólico por algo ==distante ou inalcançável==.\n" +
+        "1. Saudade de um lugar que talvez {terracota:nunca tenha existido}.\n" +
+        "2. Desejo *indefinido* de outra vida possível.\n" +
+        "- Em __Goethe__ e nos românticos, o anseio é quase uma {azul:vocação}."
+
+    private fun formatSehnsucht(ids: Map<String, Long>) = runBlocking {
+        val repo = app.container.library
+        repo.saveWord(repo.draftFor(ids.getValue("Sehnsucht"))!!.copy(definition = richDefinition))
+    }
+
+    @Test fun richDetail() {
+        val ids = seed(); formatSehnsucht(ids)
+        shoot("19_definicao_formatada", "REGISTRO") { WordDetailScreen(ids.getValue("Sehnsucht"), {}, {}, {}, {}) }
+    }
+
+    @Config(qualifiers = "w393dp-h1500dp-xxhdpi")
+    @Test fun richEditor() {
+        val ids = seed(); formatSehnsucht(ids)
+        shoot("20_editor_formatacao", "Selecione um trecho") { WordEditorScreen(ids.getValue("Sehnsucht"), null, null, {}, {}) }
+    }
+
     /** Cartão de compartilhamento e PDF, gravados como arquivos para revisão. */
     @Test fun shareOutputs() {
         val ids = seed()
@@ -142,6 +163,7 @@ class ScreenshotTest {
             val repo = app.container.library
             val w = repo.getWordFull(ids.getValue("Komorebi"))!!
             repo.saveWord(repo.draftFor(w.word.id)!!.copy(
+                definition = "A **luz do sol** que se filtra através das ==folhas das árvores==.\n1. Os feixes que atravessam a copa.\n2. As {musgo:manchas de luz} no chão da floresta.",
                 note = "Lembrar da tarde no parque, com a luz atravessando os bordos.",
                 example = "O komorebi desenhava manchas de luz no caminho.",
                 foundSentence = "木漏れ日が美しい。", source = "conversa em Kyoto",

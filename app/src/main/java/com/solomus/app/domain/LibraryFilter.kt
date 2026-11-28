@@ -25,7 +25,7 @@ class IndexedWord(val item: WordFull) {
     )
     val secondary: String = TextNormalizer.fold(
         listOfNotNull(
-            item.word.definition, item.word.translation, item.word.note, item.word.example,
+            RichText.plain(item.word.definition), item.word.translation, item.word.note, item.word.example,
             item.word.foundSentence, item.word.source,
         ).joinToString(" "),
     )

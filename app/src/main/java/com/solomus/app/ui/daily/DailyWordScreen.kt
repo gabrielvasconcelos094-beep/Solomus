@@ -1,6 +1,7 @@
 package com.solomus.app.ui.daily
 
 import com.solomus.app.ui.components.FitText
+import com.solomus.app.ui.components.RichTextView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -221,7 +222,9 @@ private fun DailyCard(w: WordFull, onListen: () -> Unit, onOpen: () -> Unit) {
             Spacer(Modifier.height(12.dp))
         }
         w.word.definition?.let {
-            Text(it, style = t.body, color = p.inkSoft, textAlign = TextAlign.Center)
+            // Listas ficam alinhadas à esquerda; parágrafos simples, centralizados.
+            val hasList = com.solomus.app.domain.RichText.blocks(it).any { b -> b.kind != com.solomus.app.domain.RichText.LineKind.Plain }
+            RichTextView(it, t.body, p.inkSoft, Modifier.fillMaxWidth(), textAlign = if (hasList) TextAlign.Start else TextAlign.Center)
             Spacer(Modifier.height(12.dp))
         }
         w.word.note?.let {

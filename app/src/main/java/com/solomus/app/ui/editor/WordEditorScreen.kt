@@ -1,6 +1,7 @@
 package com.solomus.app.ui.editor
 
 import androidx.compose.foundation.clickable
+import com.solomus.app.ui.components.RichTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -202,7 +203,7 @@ fun WordEditorScreen(
             Group("Sentido") {
                 UnderlineField(draft.translation, { v -> vm.update { it.copy(translation = v) } }, "Tradução para o português", placeholder = "luz entre as folhas", textStyle = t.titleItalic)
                 Spacer(Modifier.height(18.dp))
-                UnderlineField(draft.definition, { v -> vm.update { it.copy(definition = v) } }, "Definição", singleLine = false, minLines = 2, placeholder = "A luz do sol que se filtra através das folhas.")
+                RichTextField(draft.definition, { v -> vm.update { it.copy(definition = v) } }, "Definição", placeholder = "A luz do sol que se filtra através das folhas.")
             }
             Group("Contexto") {
                 UnderlineField(draft.example, { v -> vm.update { it.copy(example = v) } }, "Exemplo de uso", singleLine = false, placeholder = "Uma frase com a palavra")

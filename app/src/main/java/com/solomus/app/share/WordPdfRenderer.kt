@@ -172,7 +172,7 @@ class WordPdfRenderer(private val context: Context) {
         k.drawHandLine(c(), LEFT, pager.y + 8f, 54f, k.secondary, 1.3f)
         pager.y += 18f
 
-        fun section(title: String, text: String, paint: TextPaint, quoteRule: Boolean = false) {
+        fun section(title: String, text: CharSequence, paint: TextPaint, quoteRule: Boolean = false) {
             pager.label(title)
             val x = if (quoteRule) LEFT + 10f else LEFT
             val layout = k.layout(text, paint, (RIGHT - x).toInt(), spacing = 1.18f)
@@ -181,7 +181,7 @@ class WordPdfRenderer(private val context: Context) {
         }
 
         w.translation?.let { section("Tradução", it, k.paint(k.italic, 16f, k.ink)) }
-        w.definition?.let { section("Definição", it, k.paint(k.body, 10.8f, k.ink)) }
+        w.definition?.let { section("Definição", k.rich(it, 10.8f), k.paint(k.body, 10.8f, k.ink)) }
         w.example?.let { section("Exemplo", "“$it”", k.paint(k.bodyItalic, 10.8f, k.ink), quoteRule = true) }
         if (w.foundSentence != null || w.source != null) {
             val text = buildString {
@@ -299,7 +299,7 @@ class WordPdfRenderer(private val context: Context) {
             val meta = listOfNotNull(item.language?.name, w.originalScript, w.ipa?.let { "/${it.trim('/', '[', ']')}/" }).joinToString("  ·  ")
             if (meta.isNotBlank()) pager.paragraph(k.layout(meta, k.paint(k.italic, 11.5f, k.soft), width))
             w.translation?.let { pager.y += 3f; pager.paragraph(k.layout(it, k.paint(k.italic, 13f, k.ink), width)) }
-            w.definition?.let { pager.y += 3f; pager.paragraph(k.layout(it, k.paint(k.body, 10.2f, k.ink), width, spacing = 1.15f)) }
+            w.definition?.let { pager.y += 3f; pager.paragraph(k.layout(k.rich(it, 10.2f), k.paint(k.body, 10.2f, k.ink), width, spacing = 1.15f)) }
             w.note?.let { pager.y += 4f; pager.paragraph(k.layout(it, k.paint(k.hand, 13f, k.accent), width)) }
             pager.y += 10f
             pager.ensure(10f)
