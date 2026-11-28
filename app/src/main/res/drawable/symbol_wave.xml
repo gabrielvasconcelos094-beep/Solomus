@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado por tools/botanical.py — não editar à mão. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M2,8 C6,5 8,5 12,8 C16,11 18,11 22,8" android:strokeColor="#FF000000" android:strokeWidth="1.04" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M2,13 C6,10 8,10 12,13 C16,16 18,16 22,13" android:strokeColor="#FF000000" android:strokeWidth="1.04" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M2,18 C6,15 8,15 12,18 C16,21 18,21 22,18" android:strokeColor="#FF000000" android:strokeWidth="1.04" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

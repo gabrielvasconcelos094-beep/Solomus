@@ -1,0 +1,244 @@
+package com.solomus.app.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.solomus.app.domain.LibrarySort
+import com.solomus.app.domain.WordOrder
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "solomus_settings")
+
+enum class ThemeKey(val key: String, val label: String, val description: String) {
+    HERBARIO("herbario", "Herbário", "Verde-sálvia, creme e ilustrações botânicas"),
+    PAPEL("papel", "Papel antigo", "Bege, marrom e tons de pergaminho"),
+    OLIVA("oliva", "Oliva", "Verde-oliva, areia e marfim"),
+    TERRACOTA("terracota", "Terracota", "Terracota, creme e marrom"),
+    EDITORIAL("editorial", "Editorial", "Fundo neutro, tipografia expressiva e poucos ornamentos"),
+    NOTURNO("noturno", "Noturno", "Verde profundo e papel escuro"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: HERBARIO
+    }
+}
+
+enum class DarkMode(val key: String, val label: String) {
+    SYSTEM("system", "Seguir o sistema"),
+    LIGHT("light", "Sempre claro"),
+    DARK("dark", "Sempre escuro"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: SYSTEM
+    }
+}
+
+enum class FontChoice(val key: String, val label: String, val description: String) {
+    CORMORANT("cormorant", "Cormorant Garamond", "Delicada, de alto contraste — a escolha do herbário"),
+    GARAMOND("garamond", "EB Garamond", "Clássica, sólida, ótima para leitura longa"),
+    SYSTEM_SERIF("system", "Serifa do sistema", "A fonte serifada nativa do aparelho"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: CORMORANT
+    }
+}
+
+enum class CardStyle(val key: String, val label: String, val description: String) {
+    PAPER("paper", "Folha", "Cartões de papel com filete fino"),
+    SOLID("solid", "Cartão", "Superfícies preenchidas, sem contorno"),
+    MINIMAL("minimal", "Mínimo", "Apenas tipografia e divisórias"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: PAPER
+    }
+}
+
+enum class LibraryView(val key: String) {
+    LIST("list"), GRID("grid");
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: LIST
+    }
+}
+
+/** Estilos de widget. */
+enum class WidgetStyle(val key: String, val label: String, val description: String) {
+    ISOLATED("isolated", "Palavra isolada", "Apenas a palavra, em tipografia serifada"),
+    EDITORIAL("editorial", "Palavra editorial", "Palavra, idioma e grafia original"),
+    ROTATING("rotating", "Coleção rotativa", "Palavras que se alternam, com numeração"),
+    BOTANICAL("botanical", "Orgânico ilustrado", "Palavra com um ramo botânico de catálogo"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: ISOLATED
+    }
+}
+
+/** Temas de widget: os seis temas do app e dois fundos transparentes sobre o papel de parede. */
+enum class WidgetTheme(val key: String, val label: String) {
+    HERBARIO("herbario", "Herbário"),
+    PAPEL("papel", "Papel antigo"),
+    OLIVA("oliva", "Oliva"),
+    TERRACOTA("terracota", "Terracota"),
+    EDITORIAL("editorial", "Editorial"),
+    NOTURNO("noturno", "Noturno"),
+    CLEAR_LIGHT("clear_light", "Transparente · tinta clara"),
+    CLEAR_DARK("clear_dark", "Transparente · tinta escura"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: HERBARIO
+    }
+}
+
+val WIDGET_INTERVALS = listOf(30, 60, 180, 360, 720, 1440)
+
+fun intervalLabel(minutes: Int): String = when (minutes) {
+    30 -> "30 minutos"
+    60 -> "1 hora"
+    1440 -> "24 horas"
+    else -> "${minutes / 60} horas"
+}
+
+data class WidgetDefaults(
+    val style: WidgetStyle = WidgetStyle.ISOLATED,
+    val theme: WidgetTheme = WidgetTheme.HERBARIO,
+    val intervalMinutes: Int = 60,
+    val order: WordOrder = WordOrder.RANDOM,
+    val favoritesOnly: Boolean = false,
+    val collectionId: Long? = null,
+    val languageId: Long? = null,
+    val showNumber: Boolean = true,
+    val showNextButton: Boolean = true,
+)
+
+data class AppSettings(
+    val theme: ThemeKey = ThemeKey.HERBARIO,
+    val darkMode: DarkMode = DarkMode.SYSTEM,
+    val font: FontChoice = FontChoice.CORMORANT,
+    val cardStyle: CardStyle = CardStyle.PAPER,
+    val paperTexture: Boolean = true,
+    val ornaments: Boolean = true,
+    val libraryView: LibraryView = LibraryView.LIST,
+    val librarySort: LibrarySort = LibrarySort.RECENT,
+    val favoritesFirst: Boolean = false,
+    val dailyPrefersFavorites: Boolean = false,
+    val speechRate: Float = 0.9f,
+    val speechPitch: Float = 1.0f,
+    val ttsEngine: String? = null,
+    val speakOriginalScript: Boolean = true,
+    val widgetDefaults: WidgetDefaults = WidgetDefaults(),
+    val contemplativeShowDefinition: Boolean = false,
+)
+
+class SettingsRepository(private val context: Context) {
+
+    private object K {
+        val theme = stringPreferencesKey("theme")
+        val darkMode = stringPreferencesKey("dark_mode")
+        val font = stringPreferencesKey("font")
+        val cardStyle = stringPreferencesKey("card_style")
+        val paperTexture = booleanPreferencesKey("paper_texture")
+        val ornaments = booleanPreferencesKey("ornaments")
+        val libraryView = stringPreferencesKey("library_view")
+        val librarySort = stringPreferencesKey("library_sort")
+        val favoritesFirst = booleanPreferencesKey("favorites_first")
+        val dailyPrefersFavorites = booleanPreferencesKey("daily_prefers_favorites")
+        val speechRate = floatPreferencesKey("speech_rate")
+        val speechPitch = floatPreferencesKey("speech_pitch")
+        val ttsEngine = stringPreferencesKey("tts_engine")
+        val speakOriginal = booleanPreferencesKey("speak_original")
+        val wStyle = stringPreferencesKey("w_style")
+        val wTheme = stringPreferencesKey("w_theme")
+        val wInterval = intPreferencesKey("w_interval")
+        val wOrder = stringPreferencesKey("w_order")
+        val wFavorites = booleanPreferencesKey("w_favorites")
+        val wCollection = longPreferencesKey("w_collection")
+        val wLanguage = longPreferencesKey("w_language")
+        val wNumber = booleanPreferencesKey("w_number")
+        val wNext = booleanPreferencesKey("w_next")
+        val contemplativeDefinition = booleanPreferencesKey("contemplative_definition")
+    }
+
+    val settings: Flow<AppSettings> = context.dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { p ->
+            AppSettings(
+                theme = ThemeKey.fromKey(p[K.theme]),
+                darkMode = DarkMode.fromKey(p[K.darkMode]),
+                font = FontChoice.fromKey(p[K.font]),
+                cardStyle = CardStyle.fromKey(p[K.cardStyle]),
+                paperTexture = p[K.paperTexture] ?: true,
+                ornaments = p[K.ornaments] ?: true,
+                libraryView = LibraryView.fromKey(p[K.libraryView]),
+                librarySort = LibrarySort.fromKey(p[K.librarySort]),
+                favoritesFirst = p[K.favoritesFirst] ?: false,
+                dailyPrefersFavorites = p[K.dailyPrefersFavorites] ?: false,
+                speechRate = p[K.speechRate] ?: 0.9f,
+                speechPitch = p[K.speechPitch] ?: 1.0f,
+                ttsEngine = p[K.ttsEngine],
+                speakOriginalScript = p[K.speakOriginal] ?: true,
+                widgetDefaults = WidgetDefaults(
+                    style = WidgetStyle.fromKey(p[K.wStyle]),
+                    theme = WidgetTheme.fromKey(p[K.wTheme]),
+                    intervalMinutes = p[K.wInterval]?.takeIf { it in WIDGET_INTERVALS } ?: 60,
+                    order = WordOrder.fromKey(p[K.wOrder]),
+                    favoritesOnly = p[K.wFavorites] ?: false,
+                    collectionId = p[K.wCollection],
+                    languageId = p[K.wLanguage],
+                    showNumber = p[K.wNumber] ?: true,
+                    showNextButton = p[K.wNext] ?: true,
+                ),
+                contemplativeShowDefinition = p[K.contemplativeDefinition] ?: false,
+            )
+        }
+
+    suspend fun current(): AppSettings = settings.first()
+
+    suspend fun setTheme(v: ThemeKey) = edit { it[K.theme] = v.key }
+    suspend fun setDarkMode(v: DarkMode) = edit { it[K.darkMode] = v.key }
+    suspend fun setFont(v: FontChoice) = edit { it[K.font] = v.key }
+    suspend fun setCardStyle(v: CardStyle) = edit { it[K.cardStyle] = v.key }
+    suspend fun setPaperTexture(v: Boolean) = edit { it[K.paperTexture] = v }
+    suspend fun setOrnaments(v: Boolean) = edit { it[K.ornaments] = v }
+    suspend fun setLibraryView(v: LibraryView) = edit { it[K.libraryView] = v.key }
+    suspend fun setLibrarySort(v: LibrarySort) = edit { it[K.librarySort] = v.key }
+    suspend fun setFavoritesFirst(v: Boolean) = edit { it[K.favoritesFirst] = v }
+    suspend fun setDailyPrefersFavorites(v: Boolean) = edit { it[K.dailyPrefersFavorites] = v }
+    suspend fun setSpeechRate(v: Float) = edit { it[K.speechRate] = v }
+    suspend fun setSpeechPitch(v: Float) = edit { it[K.speechPitch] = v }
+    suspend fun setTtsEngine(v: String?) = edit { if (v == null) it.remove(K.ttsEngine) else it[K.ttsEngine] = v }
+    suspend fun setSpeakOriginalScript(v: Boolean) = edit { it[K.speakOriginal] = v }
+    suspend fun setContemplativeShowDefinition(v: Boolean) = edit { it[K.contemplativeDefinition] = v }
+
+    suspend fun setWidgetDefaults(d: WidgetDefaults) = edit {
+        it[K.wStyle] = d.style.key
+        it[K.wTheme] = d.theme.key
+        it[K.wInterval] = d.intervalMinutes
+        it[K.wOrder] = d.order.key
+        it[K.wFavorites] = d.favoritesOnly
+        if (d.collectionId == null) it.remove(K.wCollection) else it[K.wCollection] = d.collectionId
+        if (d.languageId == null) it.remove(K.wLanguage) else it[K.wLanguage] = d.languageId
+        it[K.wNumber] = d.showNumber
+        it[K.wNext] = d.showNextButton
+    }
+
+    private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        context.dataStore.edit { block(it) }
+    }
+}

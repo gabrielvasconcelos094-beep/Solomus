@@ -1,0 +1,286 @@
+package com.solomus.app.data.db
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Colunas da palavra com prefixo "w_", usadas nas projeções com @Embedded(prefix = "w_"). */
+private const val W_COLUMNS = """
+    w.id AS w_id, w.uid AS w_uid, w.text AS w_text, w.languageId AS w_languageId,
+    w.originalScript AS w_originalScript, w.transliteration AS w_transliteration, w.ipa AS w_ipa,
+    w.definition AS w_definition, w.translation AS w_translation, w.note AS w_note,
+    w.example AS w_example, w.foundSentence AS w_foundSentence, w.source AS w_source,
+    w.createdAt AS w_createdAt, w.updatedAt AS w_updatedAt, w.favorite AS w_favorite
+"""
+
+@Dao
+interface WordDao {
+    @Transaction
+    @Query("SELECT * FROM words ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<WordFull>>
+
+    @Transaction
+    @Query("SELECT * FROM words WHERE id = :id")
+    fun observeById(id: Long): Flow<WordFull?>
+
+    @Transaction
+    @Query("SELECT * FROM words WHERE id = :id")
+    suspend fun getFull(id: Long): WordFull?
+
+    @Query("SELECT * FROM words WHERE id = :id")
+    suspend fun getById(id: Long): WordEntity?
+
+    @Query("SELECT * FROM words ORDER BY createdAt ASC")
+    suspend fun getAll(): List<WordEntity>
+
+    @Transaction
+    @Query("SELECT * FROM words ORDER BY createdAt ASC")
+    suspend fun getAllFull(): List<WordFull>
+
+    @Query("SELECT COUNT(*) FROM words")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM words")
+    suspend fun count(): Int
+
+    @Query("SELECT id FROM words ORDER BY createdAt ASC, id ASC")
+    fun observeIdsInCatalogOrder(): Flow<List<Long>>
+
+    @Insert
+    suspend fun insert(word: WordEntity): Long
+
+    @Update
+    suspend fun update(word: WordEntity)
+
+    @Query("DELETE FROM words WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE words SET favorite = :favorite, updatedAt = :now WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean, now: Long)
+
+    @Query("DELETE FROM words")
+    suspend fun deleteAll()
+
+    /**
+     * Candidatas para o widget, já filtradas. Ordem sequencial = ordem de catalogação.
+     */
+    @Query(
+        """
+        SELECT w.* FROM words w
+        WHERE (:favoritesOnly = 0 OR w.favorite = 1)
+          AND (:languageId IS NULL OR w.languageId = :languageId)
+          AND (:collectionId IS NULL OR EXISTS (
+                SELECT 1 FROM word_collections wc WHERE wc.wordId = w.id AND wc.collectionId = :collectionId))
+        ORDER BY w.createdAt ASC, w.id ASC
+        """,
+    )
+    suspend fun widgetCandidates(favoritesOnly: Boolean, languageId: Long?, collectionId: Long?): List<WordEntity>
+
+    @Query("SELECT * FROM words WHERE lower(text) = lower(:text)")
+    suspend fun findByText(text: String): List<WordEntity>
+
+    @Query("SELECT * FROM words WHERE uid = :uid")
+    suspend fun findByUid(uid: String): WordEntity?
+}
+
+@Dao
+interface LanguageDao {
+    @Query("SELECT * FROM languages ORDER BY sortOrder ASC, name ASC")
+    fun observeAll(): Flow<List<LanguageEntity>>
+
+    @Query("SELECT * FROM languages ORDER BY sortOrder ASC, name ASC")
+    suspend fun getAll(): List<LanguageEntity>
+
+    @Query("SELECT * FROM languages WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findByName(name: String): LanguageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(language: LanguageEntity): Long
+
+    @Update
+    suspend fun update(language: LanguageEntity)
+
+    @Query("DELETE FROM languages WHERE id = :id AND builtin = 0")
+    suspend fun deleteCustom(id: Long)
+
+    @Query("DELETE FROM languages WHERE builtin = 0")
+    suspend fun deleteAllCustom()
+}
+
+@Dao
+interface CategoryDao {
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findByName(name: String): CategoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(category: CategoryEntity): Long
+
+    @Query("DELETE FROM word_categories WHERE wordId = :wordId")
+    suspend fun clearForWord(wordId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun link(refs: List<WordCategoryCrossRef>)
+
+    /** Remove categorias que deixaram de ser usadas, evitando registros soltos. */
+    @Query("DELETE FROM categories WHERE id NOT IN (SELECT DISTINCT categoryId FROM word_categories)")
+    suspend fun pruneUnused()
+
+    @Query(
+        """
+        SELECT c.name AS name, COUNT(wc.wordId) AS uses FROM categories c
+        JOIN word_categories wc ON wc.categoryId = c.id
+        GROUP BY c.id ORDER BY uses DESC, c.name ASC
+        """,
+    )
+    fun observeUsage(): Flow<List<CategoryUsage>>
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface CollectionDao {
+    @Query(
+        """
+        SELECT c.*, (SELECT COUNT(*) FROM word_collections wc WHERE wc.collectionId = c.id) AS wordCount
+        FROM collections c ORDER BY c.createdAt ASC
+        """,
+    )
+    fun observeWithCounts(): Flow<List<CollectionWithCount>>
+
+    @Query("SELECT * FROM collections ORDER BY createdAt ASC")
+    suspend fun getAll(): List<CollectionEntity>
+
+    @Query("SELECT * FROM collections WHERE id = :id")
+    fun observeById(id: Long): Flow<CollectionEntity?>
+
+    @Query("SELECT * FROM collections WHERE id = :id")
+    suspend fun getById(id: Long): CollectionEntity?
+
+    @Query("SELECT * FROM collections WHERE uid = :uid")
+    suspend fun findByUid(uid: String): CollectionEntity?
+
+    @Query("SELECT * FROM collections WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findByName(name: String): CollectionEntity?
+
+    @Insert
+    suspend fun insert(collection: CollectionEntity): Long
+
+    @Update
+    suspend fun update(collection: CollectionEntity)
+
+    @Query("DELETE FROM collections WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM collections")
+    suspend fun deleteAll()
+
+    @Transaction
+    @Query(
+        """
+        SELECT w.* FROM words w JOIN word_collections wc ON wc.wordId = w.id
+        WHERE wc.collectionId = :collectionId ORDER BY wc.addedAt DESC
+        """,
+    )
+    fun observeWords(collectionId: Long): Flow<List<WordFull>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun link(refs: List<WordCollectionCrossRef>)
+
+    @Query("DELETE FROM word_collections WHERE wordId = :wordId AND collectionId = :collectionId")
+    suspend fun unlink(wordId: Long, collectionId: Long)
+
+    @Query("DELETE FROM word_collections WHERE wordId = :wordId")
+    suspend fun clearForWord(wordId: Long)
+
+    @Query("SELECT * FROM word_collections")
+    suspend fun getAllLinks(): List<WordCollectionCrossRef>
+}
+
+@Dao
+interface RelationDao {
+    @Query(
+        """
+        SELECT r.id AS relationId, r.type AS type, r.note AS note, $W_COLUMNS
+        FROM word_relations r JOIN words w ON w.id = CASE WHEN r.wordAId = :wordId THEN r.wordBId ELSE r.wordAId END
+        WHERE r.wordAId = :wordId OR r.wordBId = :wordId
+        ORDER BY r.type ASC, w.text COLLATE NOCASE ASC
+        """,
+    )
+    fun observeFor(wordId: Long): Flow<List<RelatedWordRow>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(relation: WordRelationEntity): Long
+
+    @Query("DELETE FROM word_relations WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM word_relations")
+    suspend fun getAll(): List<WordRelationEntity>
+
+    @Query("SELECT COUNT(*) FROM word_relations")
+    fun observeCount(): Flow<Int>
+}
+
+@Dao
+interface DailyWordDao {
+    @Query("SELECT * FROM daily_words WHERE day = :day")
+    suspend fun get(day: String): DailyWordEntity?
+
+    @Upsert
+    suspend fun upsert(entry: DailyWordEntity)
+
+    @Query("SELECT * FROM daily_words ORDER BY day DESC")
+    suspend fun getAll(): List<DailyWordEntity>
+
+    @Query(
+        """
+        SELECT d.day AS day, $W_COLUMNS FROM daily_words d JOIN words w ON w.id = d.wordId
+        ORDER BY d.day DESC
+        """,
+    )
+    fun observeHistory(): Flow<List<DailyWordRow>>
+
+    @Query("DELETE FROM daily_words")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface WidgetConfigDao {
+    @Query("SELECT * FROM widget_configs WHERE widgetId = :widgetId")
+    suspend fun get(widgetId: Int): WidgetConfigEntity?
+
+    @Query("SELECT * FROM widget_configs")
+    suspend fun getAll(): List<WidgetConfigEntity>
+
+    @Query("SELECT * FROM widget_configs")
+    fun observeAll(): Flow<List<WidgetConfigEntity>>
+
+    @Upsert
+    suspend fun upsert(config: WidgetConfigEntity)
+
+    /** Atualiza apenas o estado de rotação, sem tocar nas preferências do usuário. */
+    @Query(
+        """UPDATE widget_configs SET currentWordId = :currentWordId, position = :position,
+           shuffleSeed = :shuffleSeed, lastAdvancedAt = :lastAdvancedAt WHERE widgetId = :widgetId""",
+    )
+    suspend fun updateRotation(widgetId: Int, currentWordId: Long?, position: Int, shuffleSeed: Long, lastAdvancedAt: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(config: WidgetConfigEntity): Long
+
+    @Query("DELETE FROM widget_configs WHERE widgetId = :widgetId")
+    suspend fun delete(widgetId: Int)
+
+    @Delete
+    suspend fun delete(config: WidgetConfigEntity)
+}

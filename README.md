@@ -1,0 +1,91 @@
+# Solomus — um herbário literário de palavras
+
+Aplicativo Android, nativo e offline, para recolher, catalogar e contemplar palavras encontradas em diferentes idiomas.
+
+O nome homenageia **Dionysios Solomos**, poeta grego evocado em *Eternidade e Um Dia* (1998), de **Theo Angelopoulos**: a imagem de um poeta que percorre povoados recolhendo palavras é a filosofia do app.
+
+<p>
+<img src="docs/screenshots/01_home.jpg" width="24%"> <img src="docs/screenshots/04_ficha.jpg" width="24%">
+<img src="docs/screenshots/03_biblioteca_grade.jpg" width="24%"> <img src="docs/screenshots/01c_home_noturno.jpg" width="24%">
+</p>
+<p><img src="docs/screenshots/15_widgets.jpg" width="30%"> <img src="docs/screenshots/07_palavra_do_dia.jpg" width="24%"> <img src="docs/screenshots/12_widget_ajustes.jpg" width="24%"></p>
+
+## Arquitetura
+
+| Camada | Tecnologia | Pacote |
+|---|---|---|
+| Interface | Jetpack Compose + Material 3 (tematizado), Navigation Compose | `ui/` |
+| Estado | ViewModels + `StateFlow` (combinação reativa de fluxos do Room/DataStore) | `ui/*` |
+| Domínio (puro, testável) | busca/filtros, palavra do dia, rotação do widget | `domain/` |
+| Persistência | Room (SQLite, chaves estrangeiras com `CASCADE`/`SET NULL`), DataStore Preferences | `data/` |
+| Widgets | `AppWidgetProvider` + RemoteViews (XML), WorkManager, `BOOT_COMPLETED` | `widget/` |
+| Pronúncia | `TextToSpeech` nativo | `tts/` |
+| Compartilhamento | Intents `SEND` / `PROCESS_TEXT`, cartões renderizados com `Canvas`, `FileProvider` | `share/` |
+| Backup | kotlinx.serialization (JSON), CSV RFC 4180, Storage Access Framework | `data/backup/` |
+
+Injeção de dependências manual (`AppContainer` em `SolomusApp.kt`), um único módulo com pacotes por camada. Sem permissão de internet: o app funciona inteiramente offline.
+
+**Por que RemoteViews e não Glance?** O Glance só oferece `FontFamily.Serif` genérica. Com RemoteViews em XML, os widgets usam a própria Cormorant Garamond (`android:fontFamily="@font/…"`), autoajuste de tamanho (`autoSizeTextType`) e ilustrações vetoriais tingidas — essenciais para a identidade visual.
+
+### Modelo de dados (Room, `app/schemas/`)
+
+- `words` — palavra, idioma (FK → `languages`, `SET NULL`), grafia original, transliteração, IPA, definição, tradução, observação, exemplo, frase original, fonte, datas, favorita, `uid` estável para backups.
+- `languages` — 10 idiomas iniciais + idiomas do usuário (com código BCP-47 para a voz).
+- `categories` + `word_categories` — categorias livres; as que ficam sem uso são removidas.
+- `collections` + `word_collections` — coleções com cor e símbolo; muitos-para-muitos.
+- `word_relations` — relação não direcionada (gravada com `a < b`, índice único) com tipo e nota.
+- `daily_words` — histórico da palavra do dia (um registro por data).
+- `widget_configs` — configuração e estado de rotação de cada widget.
+
+Todas as associações usam chaves estrangeiras com `CASCADE`: excluir uma palavra ou coleção nunca deixa registros órfãos.
+
+## Funcionalidades
+
+- **Início**: capa editorial com inscrição do dia, palavra em destaque (sorteável), contagem, recém-colhidas, capítulos.
+- **Biblioteca**: lista editorial (com cabeçalhos por letra na ordem alfabética) e grade de cartões; busca local sem acentos/maiúsculas em palavra, grafia, definição, tradução, anotação, exemplo e fonte; filtros por idioma, categoria, coleção, favoritas e recentes; ordenação recente/antiga/alfabética/aleatória.
+- **Cadastro rápido** (só a palavra, idioma opcional) e **ficha completa** com todos os campos opcionais, categorias, coleções, novos idiomas, aviso de duplicata.
+- **Ficha**: só os campos preenchidos; pronúncia; favoritar; editar; excluir com confirmação; compartilhar; coleções; relações manuais; “palavras próximas” sugeridas localmente; etiqueta de espécime de herbário.
+- **Coleções** como capítulos (numeração romana, cor, símbolo, descrição, data, contagem); compartilhar como texto; contemplar uma coleção.
+- **Palavra do dia** estável no dia, persistida, que percorre toda a biblioteca antes de repetir; navegação pelos dias anteriores.
+- **Modo contemplativo**: uma palavra por tela, anterior/próxima, ordem aleatória/sequencial, filtros por idioma/coleção, definição opcional.
+- **Estatísticas** discretas: totais, por idioma, categorias, favoritas, evolução mensal, primeira palavra.
+- **Compartilhamento**: receber texto de qualquer app (menu Compartilhar e menu de seleção de texto “Guardar no Solomus”); enviar cartão visual (PNG 1080×1350), palavra com definição ou só a palavra.
+- **Dados**: exportar JSON completo e CSV; importar com pré-visualização, detecção de duplicatas e escolha entre mesclar (mantendo / atualizando) ou substituir; tudo em uma transação; cópia de segurança automática antes de substituir, restaurável na própria tela.
+- **Temas**: Herbário, Papel antigo, Oliva, Terracota, Editorial, Noturno; modo claro/escuro; três tipografias; três estilos de cartão; textura de papel e ornamentos opcionais.
+
+### Widgets
+
+Quatro widgets independentes no seletor do Android: **Palavra isolada** (só a palavra), **Palavra editorial**, **Coleção rotativa** e **Orgânico ilustrado**. Cada instância tem sua configuração: modelo, tema (os seis + dois transparentes), intervalo (30 min a 24 h), ordem aleatória/sequencial, só favoritas, coleção, idioma, numeração e botão de avanço.
+
+- Troca automática via `PeriodicWorkRequest` por widget (o WorkManager persiste e restaura após reinicializar); `updatePeriodMillis` como reserva; a decisão de avançar é baseada em tempo e idempotente.
+- `WidgetBootReceiver` redesenha após reinicialização, atualização do app e mudança de fuso.
+- Toque abre a ficha; seta avança manualmente; biblioteca vazia ou filtro sem resultados mostram mensagem e atalho.
+- Redimensionáveis; no Android 12+ o launcher escolhe entre variante compacta e completa.
+
+## Testes
+
+```bash
+./gradlew :app:testDebugUnitTest   # 67 testes (JVM + Robolectric)
+./gradlew :app:lintDebug
+./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'   # capturas em app/build/outputs/roborazzi
+```
+
+Cobrem: seleção da palavra do dia, rotação do widget, busca/filtros/ordenação, saneamento e ida-e-volta de backup, CSV, repositório (cadastro, edição, exclusão em cascata, relações, idiomas Unicode), persistência após reabrir o banco e as preferências, backup/restauração/mesclagem/arquivo inválido/cópia de segurança, e widgets com `AppWidgetManager` simulado (estado vazio, só a palavra, avanço, filtros, agendamento do WorkManager, execução do worker, limpeza ao remover, inflação de todos os estilos × temas).
+
+## Compilar e instalar
+
+Requisitos: JDK 17+ e Android SDK (plataforma 35, build-tools 35).
+
+```bash
+echo "sdk.dir=/caminho/para/android-sdk" > local.properties
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk
+adb install app/build/outputs/apk/release/app-release.apk
+```
+
+Sem as propriedades `SOLOMUS_STORE_FILE`, `SOLOMUS_STORE_PASSWORD`, `SOLOMUS_KEY_ALIAS`, `SOLOMUS_KEY_PASSWORD`, o release é assinado com a chave de depuração. O build de depuração usa o id `com.solomus.app.debug` e pode ser instalado ao lado do release.
+
+As ilustrações botânicas são geradas por `tools/botanical.py` (`python3 tools/botanical.py app/src/main/res/drawable`).
+
+## Créditos
+
+Fontes Cormorant Garamond, EB Garamond, Inter e JetBrains Mono, sob a SIL Open Font License 1.1 (licenças em `app/src/main/assets/licenses/`).

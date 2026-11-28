@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Um ramo botânico atravessado por um "S" serifado: o herbário de palavras. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="27" android:translateY="27" android:scaleX="0.27" android:scaleY="0.27">
+        <path android:pathData="M30,190 C60,140 110,80 172,22" android:strokeColor="#5E6E4E" android:strokeWidth="5" android:strokeLineCap="round"/>
+        <path android:pathData="M48,160 C40,138 50,118 66,110 C70,130 64,150 48,160Z" android:fillColor="#8A9A74" android:fillAlpha="0.55" android:strokeColor="#5E6E4E" android:strokeWidth="4"/>
+        <path android:pathData="M62,140 C84,126 108,128 120,140 C102,154 80,154 62,140Z" android:fillColor="#8A9A74" android:fillAlpha="0.55" android:strokeColor="#5E6E4E" android:strokeWidth="4"/>
+        <path android:pathData="M92,104 C88,82 100,62 116,56 C118,76 110,94 92,104Z" android:fillColor="#8A9A74" android:fillAlpha="0.55" android:strokeColor="#5E6E4E" android:strokeWidth="4"/>
+        <path android:pathData="M108,86 C128,74 150,76 160,88 C142,100 122,100 108,86Z" android:fillColor="#8A9A74" android:fillAlpha="0.55" android:strokeColor="#5E6E4E" android:strokeWidth="4"/>
+        <path android:pathData="M140,52 C140,34 152,20 168,18 C166,34 156,46 140,52Z" android:fillColor="#8A9A74" android:fillAlpha="0.55" android:strokeColor="#5E6E4E" android:strokeWidth="4"/>
+    </group>
+</vector>

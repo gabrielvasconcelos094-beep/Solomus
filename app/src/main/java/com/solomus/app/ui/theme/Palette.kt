@@ -1,0 +1,120 @@
+package com.solomus.app.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import com.solomus.app.data.settings.ThemeKey
+
+/**
+ * Tokens de cor do Solomus. Os nomes descrevem a função, não a cor:
+ * - paper: fundo das páginas; paperDeep: faixas e áreas recuadas
+ * - surface: cartões; surfaceRaised: folhas em destaque
+ * - ink / inkSoft / inkFaint: hierarquia de texto
+ * - rule: filetes e divisórias
+ * - accent: elementos interativos; accentSoft: fundos de seleção
+ * - secondary: notas, numeração editorial; wine: alertas discretos
+ * - botanical: ilustrações
+ */
+@Immutable
+data class SolomusPalette(
+    val isDark: Boolean,
+    val paper: Color,
+    val paperDeep: Color,
+    val surface: Color,
+    val surfaceRaised: Color,
+    val ink: Color,
+    val inkSoft: Color,
+    val inkFaint: Color,
+    val rule: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val accentSoft: Color,
+    val secondary: Color,
+    val wine: Color,
+    val botanical: Color,
+    val ornamentLevel: Float = 1f,
+)
+
+object Palettes {
+    val Herbario = SolomusPalette(
+        isDark = false,
+        paper = Color(0xFFF3EEE2), paperDeep = Color(0xFFEAE3D2),
+        surface = Color(0xFFF8F4EA), surfaceRaised = Color(0xFFFCFAF4),
+        ink = Color(0xFF2B2E24), inkSoft = Color(0xFF5C6152), inkFaint = Color(0xFF8E9180),
+        rule = Color(0xFFD5CDB7),
+        accent = Color(0xFF5E6E4E), onAccent = Color(0xFFF8F4EA), accentSoft = Color(0xFFDDE2CF),
+        secondary = Color(0xFFA0603F), wine = Color(0xFF7A3B3F), botanical = Color(0xFF7F906A),
+    )
+    val Papel = SolomusPalette(
+        isDark = false,
+        paper = Color(0xFFEFE4CC), paperDeep = Color(0xFFE5D6B8),
+        surface = Color(0xFFF5ECD7), surfaceRaised = Color(0xFFF9F2E2),
+        ink = Color(0xFF3B2E22), inkSoft = Color(0xFF6B5843), inkFaint = Color(0xFF9A8670),
+        rule = Color(0xFFD2BF9C),
+        accent = Color(0xFF7A5A3A), onAccent = Color(0xFFF9F2E2), accentSoft = Color(0xFFE8D8B8),
+        secondary = Color(0xFF8E4F34), wine = Color(0xFF74363A), botanical = Color(0xFF9A7E58),
+    )
+    val Oliva = SolomusPalette(
+        isDark = false,
+        paper = Color(0xFFF2EEDF), paperDeep = Color(0xFFE7E0C8),
+        surface = Color(0xFFF7F4E8), surfaceRaised = Color(0xFFFBF9F1),
+        ink = Color(0xFF2F2F1E), inkSoft = Color(0xFF5E5C40), inkFaint = Color(0xFF908D70),
+        rule = Color(0xFFD5CDB0),
+        accent = Color(0xFF66672C), onAccent = Color(0xFFFBF9F1), accentSoft = Color(0xFFE2E0BE),
+        secondary = Color(0xFFB08A50), wine = Color(0xFF7A3B3F), botanical = Color(0xFF878648),
+    )
+    val Terracota = SolomusPalette(
+        isDark = false,
+        paper = Color(0xFFF5EDE3), paperDeep = Color(0xFFEDDFD0),
+        surface = Color(0xFFFAF4EC), surfaceRaised = Color(0xFFFDF9F4),
+        ink = Color(0xFF3A2A22), inkSoft = Color(0xFF6E5447), inkFaint = Color(0xFF9F857A),
+        rule = Color(0xFFE0CDBE),
+        accent = Color(0xFFA4553A), onAccent = Color(0xFFFDF9F4), accentSoft = Color(0xFFF0D9CB),
+        secondary = Color(0xFF6E7A52), wine = Color(0xFF7A3B3F), botanical = Color(0xFFB9785B),
+    )
+    val Editorial = SolomusPalette(
+        isDark = false,
+        paper = Color(0xFFF6F5F1), paperDeep = Color(0xFFECEAE4),
+        surface = Color(0xFFFBFAF7), surfaceRaised = Color(0xFFFFFFFF),
+        ink = Color(0xFF1E1E1C), inkSoft = Color(0xFF55544F), inkFaint = Color(0xFF8E8C85),
+        rule = Color(0xFFDAD8D0),
+        accent = Color(0xFF8A3B33), onAccent = Color(0xFFFBFAF7), accentSoft = Color(0xFFEEDDD9),
+        secondary = Color(0xFF5E6E4E), wine = Color(0xFF8A3B33), botanical = Color(0xFF9C9A92),
+        ornamentLevel = 0.35f,
+    )
+    val Noturno = SolomusPalette(
+        isDark = true,
+        paper = Color(0xFF1C211B), paperDeep = Color(0xFF161A15),
+        surface = Color(0xFF242A22), surfaceRaised = Color(0xFF2B3229),
+        ink = Color(0xFFEAE4D2), inkSoft = Color(0xFFBDB8A2), inkFaint = Color(0xFF8A8A76),
+        rule = Color(0xFF3A4236),
+        accent = Color(0xFFB3C196), onAccent = Color(0xFF1C211B), accentSoft = Color(0xFF34402F),
+        secondary = Color(0xFFD69A78), wine = Color(0xFFD38E8E), botanical = Color(0xFF7F8E6C),
+    )
+
+    fun of(key: ThemeKey): SolomusPalette = when (key) {
+        ThemeKey.HERBARIO -> Herbario
+        ThemeKey.PAPEL -> Papel
+        ThemeKey.OLIVA -> Oliva
+        ThemeKey.TERRACOTA -> Terracota
+        ThemeKey.EDITORIAL -> Editorial
+        ThemeKey.NOTURNO -> Noturno
+    }
+}
+
+/** Cores disponíveis para identidade das coleções. */
+object CollectionColors {
+    val all: List<Pair<String, Color>> = listOf(
+        "moss" to Color(0xFF5E6E4E),
+        "sage" to Color(0xFF8A9A7B),
+        "olive" to Color(0xFF6B6B2E),
+        "terracotta" to Color(0xFFA4553A),
+        "clay" to Color(0xFFC08A6A),
+        "ochre" to Color(0xFFB08A3E),
+        "wine" to Color(0xFF7A3B3F),
+        "bark" to Color(0xFF7A5A3A),
+        "slate" to Color(0xFF5D6B72),
+        "lavender" to Color(0xFF7C6F8E),
+    )
+
+    fun of(key: String?): Color = all.firstOrNull { it.first == key }?.second ?: all.first().second
+}
