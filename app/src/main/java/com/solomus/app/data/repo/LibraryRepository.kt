@@ -12,7 +12,10 @@ import com.solomus.app.data.db.WordCollectionCrossRef
 import com.solomus.app.data.db.WordEntity
 import com.solomus.app.data.db.WordFull
 import com.solomus.app.data.db.WordRelationEntity
+import com.solomus.app.data.images.ImageStore
+import com.solomus.app.domain.ImageFrame
 import com.solomus.app.domain.RelationType
+import com.solomus.app.domain.WordImage
 import com.solomus.app.domain.TextNormalizer
 import com.solomus.app.domain.WordDraft
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +28,7 @@ import java.util.UUID
  */
 class LibraryRepository(
     private val db: SolomusDatabase,
+    private val images: ImageStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val words = db.wordDao()
@@ -62,6 +66,9 @@ class LibraryRepository(
             foundSentence = w.foundSentence.orEmpty(),
             source = w.source.orEmpty(),
             favorite = w.favorite,
+            image = w.imageFile?.let { f ->
+                WordImage(f, w.imageWidth ?: 0, w.imageHeight ?: 0, w.imageCaption.orEmpty(), ImageFrame.fromKey(w.imageStyle))
+            },
             categories = full.categories.map { it.name },
             collectionIds = full.collections.map { it.id }.toSet(),
         )
@@ -76,8 +83,10 @@ class LibraryRepository(
         val text = draft.text.trim()
         require(text.isNotEmpty()) { "A palavra não pode ficar vazia." }
         val now = clock()
-        return db.withTransaction {
+        var replacedImage: String? = null
+        val savedId = db.withTransaction {
             val existing = draft.id?.let { words.getById(it) }
+            if (existing?.imageFile != null && existing.imageFile != draft.image?.file) replacedImage = existing.imageFile
             val entity = WordEntity(
                 id = existing?.id ?: 0,
                 uid = existing?.uid ?: UUID.randomUUID().toString(),
@@ -95,6 +104,11 @@ class LibraryRepository(
                 createdAt = existing?.createdAt ?: now,
                 updatedAt = now,
                 favorite = draft.favorite,
+                imageFile = draft.image?.file,
+                imageCaption = draft.image?.caption?.let(TextNormalizer::orNull),
+                imageStyle = draft.image?.frame?.key,
+                imageWidth = draft.image?.width,
+                imageHeight = draft.image?.height,
             )
             val id = if (existing == null) words.insert(entity) else {
                 words.update(entity); entity.id
@@ -106,6 +120,9 @@ class LibraryRepository(
             }
             id
         }
+        // O arquivo antigo só é apagado depois que a troca foi gravada com sucesso.
+        replacedImage?.let { images?.delete(it) }
+        return savedId
     }
 
     /** Cadastro rápido: só a palavra e, opcionalmente, o idioma. */
@@ -123,10 +140,17 @@ class LibraryRepository(
         categories.pruneUnused()
     }
 
-    suspend fun deleteWord(id: Long) = db.withTransaction {
-        words.delete(id)
-        categories.pruneUnused()
+    suspend fun deleteWord(id: Long) {
+        val image = words.getById(id)?.imageFile
+        db.withTransaction {
+            words.delete(id)
+            categories.pruneUnused()
+        }
+        images?.delete(image)
     }
+
+    /** Apaga arquivos de imagem que nenhuma palavra referencia. */
+    suspend fun sweepImages(): Int = images?.sweepOrphans(words.imageFiles().toSet()) ?: 0
 
     suspend fun setFavorite(id: Long, favorite: Boolean) = words.setFavorite(id, favorite, clock())
 

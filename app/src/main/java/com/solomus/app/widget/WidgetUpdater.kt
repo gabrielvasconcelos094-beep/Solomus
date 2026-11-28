@@ -1,6 +1,8 @@
 package com.solomus.app.widget
 
 import android.appwidget.AppWidgetManager
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -151,10 +153,10 @@ class WidgetUpdater(
                 val collectionName = config.collectionId?.let { db.collectionDao().getById(it)?.name }
                 WidgetContent.Word(
                     wordId = word.id,
-                    text = word.text,
+                    text = word.headword,
                     language = languageName,
-                    originalScript = word.originalScript,
-                    transliteration = word.transliteration,
+                    originalScript = null,
+                    transliteration = word.romanization,
                     catalogLabel = catalogNumber(db.wordDao().catalogNumber(word.id, word.createdAt)),
                     positionLabel = "${pick.position + 1} / ${pick.total}",
                     collectionName = collectionName,

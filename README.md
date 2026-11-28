@@ -15,6 +15,9 @@ O nome homenageia **Dionysios Solomos**, poeta grego evocado em *Eternidade e Um
 <p><img src="docs/screenshots/19_definicao_formatada.jpg" width="24%"> <img src="docs/screenshots/20_editor_formatacao.jpg" width="24%"></p>
 <p><img src="docs/screenshots/15_widgets.jpg" width="32%"> <img src="docs/screenshots/16_cartao.jpg" width="30%"> <img src="docs/screenshots/17_ficha_p1.jpg" width="30%"></p>
 
+<p><img src="docs/screenshots/21_ficha_com_imagem.jpg" width="24%"> <img src="docs/screenshots/05_colecoes.jpg" width="24%"> <img src="docs/screenshots/22_capas.jpg" width="24%"></p>
+<p><img src="docs/screenshots/24_livro_p1.jpg" width="19%"> <img src="docs/screenshots/24_livro_p2.jpg" width="19%"> <img src="docs/screenshots/24_livro_p3.jpg" width="19%"> <img src="docs/screenshots/24_livro_p6.jpg" width="19%"></p>
+
 ## Linguagem visual
 
 - **Páginas de caderno**: folha lisa, pontilhada, pautada ou quadriculada, com margem dupla de lápis; fichas de arquivo com filete no topo, presas com fita adesiva de papel; bilhetes manuscritos colados; carimbo postal com a data da recolha; sumário com pontilhado de guia; fitilho marcador na navegação.
@@ -57,6 +60,9 @@ Todas as associações usam chaves estrangeiras com `CASCADE`: excluir uma palav
 - **Início**: capa editorial com inscrição do dia, palavra em destaque (sorteável), contagem, recém-colhidas, capítulos.
 - **Biblioteca**: lista editorial (com cabeçalhos por letra na ordem alfabética) e grade de cartões; busca local sem acentos/maiúsculas em palavra, grafia, definição, tradução, anotação, exemplo e fonte; filtros por idioma, categoria, coleção, favoritas e recentes; ordenação recente/antiga/alfabética/aleatória.
 - **Definição formatada**: negrito, itálico, sublinhado, marca-texto, cinco cores de tinta, listas numeradas (acepções) e com marcadores, limpar formatação; pré-visualização ao vivo e modo “ler”. Guardada como marcação leve legível (`**negrito**`, `==marca==`, `{terracota:cor}`, `1.`), sem migração de banco.
+- **Apresentação das palavras**: o título é sempre a escrita original (μετάνοια, 木漏れ日); logo abaixo, idioma e transliteração (Grego · metanoia). Regra única em `WordDisplay`, usada na biblioteca, fichas, widgets, cartões e PDFs.
+- **Imagens**: uma fotografia ou ilustração opcional por palavra (seletor de fotos do Android, sem permissões). Rotação EXIF corrigida, até 2048 px no lado maior, proporção preservada. Duas molduras: **Polaroid** (fotos, legenda à mão) e **Prancha** (ilustrações, legenda “fig.”).
+- **Coleções**: 29 cores em quatro famílias (tintas, terrosos, naturais, pastéis), 26 símbolos, capa de capítulo em tecido com etiqueta, estante de capas e prévia ao vivo no editor.
 - **Cadastro rápido** (só a palavra, idioma opcional) e **ficha completa** com todos os campos opcionais, categorias, coleções, novos idiomas, aviso de duplicata.
 - **Ficha**: só os campos preenchidos; pronúncia; favoritar; editar; excluir com confirmação; compartilhar; coleções; relações manuais; “palavras próximas” sugeridas localmente; etiqueta de espécime de herbário.
 - **Coleções** como capítulos (numeração romana, cor, símbolo, descrição, data, contagem); compartilhar como texto; contemplar uma coleção.
@@ -64,7 +70,8 @@ Todas as associações usam chaves estrangeiras com `CASCADE`: excluir uma palav
 - **Modo contemplativo**: uma palavra por tela, anterior/próxima, ordem aleatória/sequencial, filtros por idioma/coleção, definição opcional.
 - **Estatísticas** discretas: totais, por idioma, categorias, favoritas, evolução mensal, primeira palavra.
 - **Compartilhamento**: receber texto de qualquer app (menu Compartilhar e menu de seleção de texto “Guardar no Solomus”). Enviar: **cartão em imagem** conciso (palavra, idioma, grafia e um significado breve), **ficha completa em PDF** (A5, todas as informações, paginação automática, registro e carimbo), catálogo de uma coleção em PDF, ou texto.
-- **Dados**: exportar JSON completo e CSV; importar com pré-visualização, detecção de duplicatas e escolha entre mesclar (mantendo / atualizando) ou substituir; tudo em uma transação; cópia de segurança automática antes de substituir, restaurável na própria tela.
+- **PDFs como livro**: catálogo de uma coleção (capa, sumário com páginas, verbetes, pranchas) e **livro de todas as coleções** (capa com título, subtítulo e assinatura; sumário geral; cada coleção como capítulo; pranchas de fotografias; colofão; tema à escolha). Composição em duas passagens para o sumário apontar as páginas reais.
+- **Dados**: **backup completo .zip com imagens** (backup.json + images/, com SHA-256 por imagem, verificação na restauração, proteção contra caminhos maliciosos, imagens ausentes ou corrompidas não impedem a restauração); JSON somente texto; CSV; importar com pré-visualização, detecção de duplicatas e escolha entre mesclar (mantendo / atualizando) ou substituir; tudo em uma transação; cópia de segurança automática antes de substituir, restaurável na própria tela.
 - **Temas**: Herbário, Papel antigo, Oliva, Terracota, Editorial, Noturno; modo claro/escuro; três tipografias; três estilos de cartão; textura de papel e ornamentos opcionais.
 
 ### Widgets
@@ -79,7 +86,7 @@ Quatro widgets compactos no seletor do Android: **Palavra isolada** (2×1, só a
 ## Testes
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 83 testes (JVM + Robolectric)
+./gradlew :app:testDebugUnitTest   # 102 testes (JVM + Robolectric)
 ./gradlew :app:lintDebug
 ./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'   # capturas em app/build/outputs/roborazzi
 ```

@@ -1,6 +1,19 @@
 package com.solomus.app.ui.editor
 
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.solomus.app.ui.components.WordImageView
+import com.solomus.app.ui.components.GhostButton
+import com.solomus.app.domain.WordImage
+import com.solomus.app.domain.ImageFrame
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.foundation.layout.Box
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.net.Uri
 import com.solomus.app.ui.components.RichTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,6 +123,22 @@ class WordEditorViewModel(
         _duplicates.value = if (text.isBlank()) emptyList() else c.library.findDuplicates(text, wordId)
     }
 
+    private val _imageBusy = MutableStateFlow(false)
+    val imageBusy: StateFlow<Boolean> = _imageBusy.asStateFlow()
+
+    /** Importa da galeria (rotação corrigida, tamanho adequado); a troca só vale ao salvar a ficha. */
+    fun importImage(uri: Uri, onError: (String) -> Unit) = viewModelScope.launch {
+        _imageBusy.value = true
+        runCatching { withContext(Dispatchers.IO) { c.images.importFrom(c.context, uri) } }
+            .onSuccess { st ->
+                update { d ->
+                    d.copy(image = WordImage(st.file, st.width, st.height, d.image?.caption.orEmpty(), d.image?.frame ?: ImageFrame.POLAROID))
+                }
+            }
+            .onFailure { onError(it.message ?: "Não foi possível usar esta imagem.") }
+        _imageBusy.value = false
+    }
+
     fun addLanguage(name: String, code: String?) = viewModelScope.launch {
         val id = c.library.addLanguage(name, code)
         update { it.copy(languageId = id) }
@@ -144,6 +173,10 @@ fun WordEditorScreen(
     val p = Solomus.palette
     val t = Solomus.type
     var addLanguage by remember { mutableStateOf(false) }
+    val imageBusy by vm.imageBusy.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.importImage(uri, actions::message)
+    }
     var categoryInput by remember { mutableStateOf("") }
 
     fun commitCategory() {
@@ -194,9 +227,17 @@ fun WordEditorScreen(
             }
 
             Group("Escrita e som") {
-                UnderlineField(draft.originalScript, { v -> vm.update { it.copy(originalScript = v) } }, "Grafia original", placeholder = "木漏れ日 · μεράκι · Sehnsucht", textStyle = t.titleItalic, capitalization = KeyboardCapitalization.None)
+                UnderlineField(
+                    draft.originalScript, { v -> vm.update { it.copy(originalScript = v) } }, "Grafia original",
+                    placeholder = "木漏れ日 · μετάνοια", textStyle = t.titleItalic, capitalization = KeyboardCapitalization.None,
+                    supporting = "Quando preenchida, é o título da ficha.",
+                )
                 Spacer(Modifier.height(18.dp))
-                UnderlineField(draft.transliteration, { v -> vm.update { it.copy(transliteration = v) } }, "Transliteração", placeholder = "komorebi", capitalization = KeyboardCapitalization.None)
+                UnderlineField(
+                    draft.transliteration, { v -> vm.update { it.copy(transliteration = v) } }, "Transliteração",
+                    placeholder = "metanoia", capitalization = KeyboardCapitalization.None,
+                    supporting = "Aparece logo abaixo do título, junto do idioma.",
+                )
                 Spacer(Modifier.height(18.dp))
                 UnderlineField(draft.ipa, { v -> vm.update { it.copy(ipa = v) } }, "Pronúncia (IPA)", placeholder = "ko̞mo̞ɾe̞bi", textStyle = t.mono.copy(fontSize = 16.sp), capitalization = KeyboardCapitalization.None)
             }
@@ -214,6 +255,15 @@ fun WordEditorScreen(
             }
             Group("Anotação pessoal") {
                 UnderlineField(draft.note, { v -> vm.update { it.copy(note = v) } }, "Observação", singleLine = false, minLines = 3, placeholder = "Por que esta palavra merece ser guardada?", textStyle = t.quote)
+            }
+            Group("Imagem") {
+                ImageEditor(
+                    image = draft.image,
+                    busy = imageBusy,
+                    onPick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onRemove = { vm.update { it.copy(image = null) } },
+                    onChange = { img -> vm.update { it.copy(image = img) } },
+                )
             }
             Group("Organização") {
                 SmallCaps("Categorias")
@@ -273,6 +323,44 @@ fun WordEditorScreen(
 
     if (addLanguage) {
         AddLanguageDialog(onDismiss = { addLanguage = false }, onConfirm = { name, code -> vm.addLanguage(name, code); addLanguage = false })
+    }
+}
+
+/** Imagem opcional da palavra: escolher, ver na moldura, legenda, estilo, substituir ou remover. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ImageEditor(image: WordImage?, busy: Boolean, onPick: () -> Unit, onRemove: () -> Unit, onChange: (WordImage) -> Unit) {
+    val p = Solomus.palette
+    val t = Solomus.type
+    if (image == null) {
+        Text(
+            "Opcional. Uma fotografia ou ilustração que acompanhe a palavra — aparece na ficha e nos PDFs.",
+            style = t.bodySmall, color = p.inkFaint,
+        )
+        Spacer(Modifier.height(12.dp))
+        GhostButton(if (busy) "Preparando a imagem…" else "Escolher da galeria", onPick, icon = Icons.Outlined.AddPhotoAlternate)
+        return
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        WordImageView(image, 220.dp)
+    }
+    Spacer(Modifier.height(16.dp))
+    SmallCaps("Moldura")
+    Spacer(Modifier.height(8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ImageFrame.entries.forEach { f -> FilterPill(f.label, image.frame == f, { onChange(image.copy(frame = f)) }) }
+    }
+    Spacer(Modifier.height(4.dp))
+    Text(image.frame.description, style = t.metaSmall, color = p.inkFaint)
+    Spacer(Modifier.height(16.dp))
+    UnderlineField(
+        image.caption, { onChange(image.copy(caption = it)) }, "Legenda (opcional)",
+        placeholder = "parque Ueno, outono", supporting = "Na Polaroid, escrita à mão na margem de baixo.",
+    )
+    Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        GhostButton(if (busy) "Preparando…" else "Substituir", onPick, icon = Icons.Outlined.AddPhotoAlternate)
+        GhostButton("Remover", onRemove, icon = Icons.Outlined.Delete, color = p.wine)
     }
 }
 

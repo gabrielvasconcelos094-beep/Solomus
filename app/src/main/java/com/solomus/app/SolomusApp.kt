@@ -2,6 +2,8 @@ package com.solomus.app
 
 import android.app.Application
 import com.solomus.app.data.backup.BackupManager
+import com.solomus.app.data.images.ImageStore
+import kotlinx.coroutines.launch
 import com.solomus.app.data.db.SolomusDatabase
 import com.solomus.app.data.repo.DailyWordRepository
 import com.solomus.app.data.repo.LibraryRepository
@@ -23,15 +25,17 @@ import java.io.File
 
 /** Contêiner de dependências simples (injeção manual, sem frameworks). */
 class AppContainer(app: Application) {
+    val context: android.content.Context = app
     val database: SolomusDatabase by lazy { SolomusDatabase.build(app) }
     val settings = SettingsRepository(app)
-    val library by lazy { LibraryRepository(database) }
+    val images by lazy { ImageStore(File(app.filesDir, "images")) }
+    val library by lazy { LibraryRepository(database, images) }
     val daily by lazy { DailyWordRepository(database) }
-    val backup by lazy { BackupManager(database, File(app.filesDir, "backups"), BuildConfig.VERSION_NAME) }
+    val backup by lazy { BackupManager(database, File(app.filesDir, "backups"), BuildConfig.VERSION_NAME, images) }
     val widgetUpdater by lazy { WidgetUpdater(app, database, settings) }
     val pronunciation by lazy { PronunciationPlayer(app) }
-    val shareCards by lazy { ShareCardRenderer(app) }
-    val pdf by lazy { WordPdfRenderer(app) }
+    val shareCards by lazy { ShareCardRenderer(app, images) }
+    val pdf by lazy { WordPdfRenderer(app, images) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 
@@ -45,6 +49,8 @@ class SolomusApp : Application() {
         container = AppContainer(this)
         // Quando a biblioteca muda com o app aberto, os widgets são redesenhados
         // (sem avançar a palavra), para refletir edições, exclusões e a primeira palavra.
+        // Limpeza de imagens órfãs (edições canceladas, palavras excluídas), sem pressa.
+        container.appScope.launch { runCatching { container.library.sweepImages() } }
         container.database.wordDao().observeChangeStamp()
             .drop(1)
             .debounce(700)

@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 object CsvExporter {
     val HEADER = listOf(
         "palavra", "idioma", "grafia_original", "transliteracao", "ipa", "definicao", "traducao",
-        "observacao", "exemplo", "frase_original", "fonte", "categorias", "colecoes", "favorita", "adicionada_em",
+        "observacao", "exemplo", "frase_original", "fonte", "categorias", "colecoes", "favorita", "adicionada_em", "imagem",
     )
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -27,6 +27,8 @@ object CsvExporter {
                 f.collections.joinToString("; ") { it.name },
                 if (w.favorite) "sim" else "não",
                 dateFormat.format(Instant.ofEpochMilli(w.createdAt).atZone(zone)),
+                // O CSV não carrega arquivos: indica apenas que existe imagem (e sua legenda).
+                w.imageFile?.let { w.imageCaption?.let { c -> "sim — $c" } ?: "sim" },
             )
             sb.append(row.joinToString(",") { escape(it.orEmpty()) }).append("\r\n")
         }

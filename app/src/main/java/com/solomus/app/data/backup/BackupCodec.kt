@@ -1,5 +1,6 @@
 package com.solomus.app.data.backup
 
+import com.solomus.app.data.images.ImageStore
 import com.solomus.app.domain.RelationType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -10,7 +11,7 @@ import java.time.format.DateTimeParseException
 import java.util.UUID
 
 const val BACKUP_FORMAT = "solomus-backup"
-const val BACKUP_VERSION = 1
+const val BACKUP_VERSION = 2
 
 @Serializable
 data class BackupFile(
@@ -57,6 +58,18 @@ data class BackupWord(
     val favorite: Boolean = false,
     val categories: List<String> = emptyList(),
     val collections: List<String> = emptyList(),
+    /** Presente apenas no backup completo (.zip); o arquivo fica em images/<file>. */
+    val image: BackupImage? = null,
+)
+
+@Serializable
+data class BackupImage(
+    val file: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    val caption: String? = null,
+    val frame: String? = null,
+    val sha256: String? = null,
 )
 
 @Serializable
@@ -144,6 +157,7 @@ object BackupCodec {
                 createdAt = created,
                 updatedAt = w.updatedAt.takeIf { it >= created } ?: created,
                 collections = w.collections.filter { it in collectionUids }.distinct(),
+                image = w.image?.takeIf { ImageStore.isSafeName(it.file) },
                 categories = w.categories.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() },
             )
         }

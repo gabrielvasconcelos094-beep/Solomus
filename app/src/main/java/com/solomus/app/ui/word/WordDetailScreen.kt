@@ -1,6 +1,11 @@
 package com.solomus.app.ui.word
 
 import com.solomus.app.ui.components.FitText
+import com.solomus.app.ui.components.image
+import com.solomus.app.ui.components.WordImageView
+import com.solomus.app.ui.components.ImageViewer
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import com.solomus.app.ui.components.RichTextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -192,6 +197,7 @@ fun WordDetailScreen(
     var showCollections by remember { mutableStateOf(false) }
     var showRelation by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var viewImage by remember { mutableStateOf(false) }
 
     val item = state.word
     LaunchedEffect(state.loading, item) {
@@ -241,8 +247,8 @@ fun WordDetailScreen(
                         HandNote("nº $it", Modifier.padding(top = 6.dp), color = p.inkFaint, size = 20.sp, rotation = -2f)
                     }
                     Spacer(Modifier.height(10.dp))
-                    FitText(w.text, t.wordHero.copy(fontSize = 72.sp), p.ink, Modifier.semantics { heading() })
-                    val script = listOfNotNull(w.originalScript, w.transliteration?.let { "($it)" }).joinToString("  ")
+                    FitText(w.headword, t.wordHero.copy(fontSize = 72.sp), p.ink, Modifier.semantics { heading() })
+                    val script = w.romanization.orEmpty()
                     if (script.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Text(script, style = t.titleItalic.copy(fontSize = 24.sp), color = p.inkSoft)
@@ -256,6 +262,12 @@ fun WordDetailScreen(
                         Spacer(Modifier.width(12.dp))
                         Text(w.ipa?.let { "/${it.trim('/', '[', ']')}/" } ?: "ouvir", style = t.mono, color = if (w.ipa != null) p.accent else p.inkFaint)
                     }
+                }
+            }
+            w.image()?.let { img ->
+                Spacer(Modifier.height(24.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    WordImageView(img, 260.dp, onClick = { viewImage = true })
                 }
             }
             Spacer(Modifier.height(26.dp))
@@ -301,7 +313,7 @@ fun WordDetailScreen(
                     Text("Da mesma coleção, categoria ou idioma.", style = t.metaSmall, color = p.inkFaint)
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.suggestions.forEach { s -> Tag(s.word.text, color = p.ink, onClick = { openWord(s.word.id) }) }
+                        state.suggestions.forEach { s -> Tag(s.word.headword, color = p.ink, onClick = { openWord(s.word.id) }) }
                     }
                 }
             }
@@ -332,6 +344,7 @@ fun WordDetailScreen(
             containerColor = p.surfaceRaised,
         )
     }
+    if (viewImage) w.image()?.let { ImageViewer(it) { viewImage = false } }
     if (showShare) ShareSheet(item, state.number, state.relations, onDismiss = { showShare = false })
     if (showCollections) {
         CollectionPickerSheet(
@@ -418,16 +431,16 @@ private fun RelationRow(r: RelatedWordRow, onClick: () -> Unit, onRemove: () -> 
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "${r.word.text}, relação por ${type.label.lowercase()}" }
+            .semantics(mergeDescendants = true) { contentDescription = "${r.word.headword}, relação por ${type.label.lowercase()}" }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             SmallCaps(type.label, color = p.secondary)
-            Text(r.word.text, style = t.wordSmall, color = p.ink)
+            Text(r.word.headword, style = t.wordSmall, color = p.ink)
             r.note?.let { Text(it, style = t.metaSmall.copy(fontStyle = FontStyle.Italic), color = p.inkSoft) }
         }
-        RoundAction(Icons.Outlined.Close, "Remover relação com ${r.word.text}", onRemove, tint = p.inkFaint, size = 40.dp)
+        RoundAction(Icons.Outlined.Close, "Remover relação com ${r.word.headword}", onRemove, tint = p.inkFaint, size = 40.dp)
     }
     HairLine(Modifier.fillMaxWidth())
 }
@@ -454,7 +467,8 @@ private fun SpecimenLabel(item: WordFull, number: Int?) {
             Text("SOLOMUS", style = t.label, color = p.inkFaint)
         }
         Spacer(Modifier.height(10.dp))
-        LabelLine("Palavra", item.word.text)
+        LabelLine("Palavra", item.word.headword)
+        item.word.romanization?.let { LabelLine("Transliteração", it) }
         item.language?.let { LabelLine("Língua", it.name) }
         number?.let { LabelLine("Catálogo", catalogNumber(it)) }
         LabelLine("Recolhida em", Dates.long(item.word.createdAt))

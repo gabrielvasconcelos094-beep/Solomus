@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -18,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DailyWordEntity::class,
         WidgetConfigEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class SolomusDatabase : RoomDatabase() {
@@ -56,6 +57,17 @@ abstract class SolomusDatabase : RoomDatabase() {
             }
         }
 
+        /** v2: imagens associadas às palavras (apenas colunas novas; nenhum dado é alterado). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE words ADD COLUMN imageFile TEXT")
+                db.execSQL("ALTER TABLE words ADD COLUMN imageCaption TEXT")
+                db.execSQL("ALTER TABLE words ADD COLUMN imageStyle TEXT")
+                db.execSQL("ALTER TABLE words ADD COLUMN imageWidth INTEGER")
+                db.execSQL("ALTER TABLE words ADD COLUMN imageHeight INTEGER")
+            }
+        }
+
         fun build(context: Context, inMemory: Boolean = false): SolomusDatabase {
             val builder = if (inMemory) {
                 Room.inMemoryDatabaseBuilder(context, SolomusDatabase::class.java)
@@ -63,6 +75,7 @@ abstract class SolomusDatabase : RoomDatabase() {
                 Room.databaseBuilder(context, SolomusDatabase::class.java, NAME)
             }
             return builder
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         seedLanguages(db)

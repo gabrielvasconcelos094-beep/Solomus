@@ -1,6 +1,8 @@
 package com.solomus.app.ui.word
 
 import androidx.compose.foundation.Image
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,10 +88,11 @@ fun ShareSheet(item: WordFull, number: Int?, relations: List<com.solomus.app.dat
     val hasMeaning = item.word.definition != null || item.word.translation != null
 
     fun content(withDefinition: Boolean) = ShareCardContent(
-        word = item.word.text, language = item.language?.name, originalScript = item.word.originalScript,
+        word = item.headword, language = item.language?.name, originalScript = item.romanization,
         ipa = item.word.ipa, definition = item.word.definition, translation = item.word.translation,
         catalogLabel = number?.let { catalogNumber(it) }, includeDefinition = withDefinition,
         languageCode = item.language?.code, collectedAt = item.word.createdAt, artSeed = item.word.id,
+        imageFile = item.word.imageFile, imageCaption = item.word.imageCaption,
     )
 
     LaunchedEffect(item) {
@@ -104,9 +107,9 @@ fun ShareSheet(item: WordFull, number: Int?, relations: List<com.solomus.app.dat
             val file = withContext(Dispatchers.Default) {
                 val theme = actions.container.settings.current().theme
                 val bmp = actions.container.shareCards.render(content(withDefinition), theme)
-                actions.container.shareCards.saveToCache(bmp, item.word.text)
+                actions.container.shareCards.saveToCache(bmp, item.word.headword)
             }
-            Sharing.shareImage(context, file, "Compartilhar “${item.word.text}”", if (withDefinition) null else item.word.text)
+            Sharing.shareImage(context, file, "Compartilhar “${item.word.headword}”", if (withDefinition) null else item.word.headword)
             onDismiss()
         }
     }
@@ -115,7 +118,7 @@ fun ShareSheet(item: WordFull, number: Int?, relations: List<com.solomus.app.dat
         Column(Modifier.padding(horizontal = 24.dp).navigationBarsPadding()) {
             SmallCaps("Compartilhar", color = p.secondary)
             Spacer(Modifier.height(6.dp))
-            Text(item.word.text, style = Solomus.type.wordMedium, color = p.ink)
+            Text(item.word.headword, style = Solomus.type.wordMedium, color = p.ink)
             Spacer(Modifier.height(16.dp))
             Box(
                 Modifier.fillMaxWidth(0.55f).aspectRatio(1080f / 1350f).align(Alignment.CenterHorizontally)
@@ -132,15 +135,15 @@ fun ShareSheet(item: WordFull, number: Int?, relations: List<com.solomus.app.dat
                         val theme = actions.container.settings.current().theme
                         actions.container.pdf.renderWord(item, relations, number, theme)
                     }
-                    Sharing.sharePdf(context, file, "Ficha de “${item.word.text}”")
+                    Sharing.sharePdf(context, file, "Ficha de “${item.word.headword}”")
                     onDismiss()
                 }
             }
             ShareOption(Icons.AutoMirrored.Outlined.Subject, "Palavra com definição", "texto") {
-                Sharing.shareText(context, Sharing.wordWithDefinition(item), item.word.text); onDismiss()
+                Sharing.shareText(context, Sharing.wordWithDefinition(item), item.word.headword); onDismiss()
             }
             ShareOption(Icons.AutoMirrored.Outlined.ShortText, "Somente a palavra", "texto") {
-                Sharing.shareText(context, Sharing.wordOnly(item), item.word.text); onDismiss()
+                Sharing.shareText(context, Sharing.wordOnly(item), item.word.headword); onDismiss()
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -235,7 +238,7 @@ fun RelationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = p.surfaceRaised,
-        title = { Text("Relacionar “${source.word.text}”", style = t.wordSmall, color = p.ink) },
+        title = { Text("Relacionar “${source.word.headword}”", style = t.wordSmall, color = p.ink) },
         text = {
             Column {
                 if (chosen == null) {
@@ -247,14 +250,14 @@ fun RelationDialog(
                     LazyColumn(Modifier.heightIn(max = 260.dp)) {
                         items(results, key = { it.word.id }) { w ->
                             Text(
-                                w.word.text, style = t.wordSmall, color = p.ink,
+                                w.word.headword, style = t.wordSmall, color = p.ink,
                                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { chosen = w }.padding(vertical = 8.dp),
                             )
                         }
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(chosen!!.word.text, style = t.wordMedium, color = p.ink, modifier = Modifier.weight(1f))
+                        Text(chosen!!.word.headword, style = t.wordMedium, color = p.ink, modifier = Modifier.weight(1f))
                         TextButton({ chosen = null }) { Text("trocar") }
                     }
                     Spacer(Modifier.height(12.dp))

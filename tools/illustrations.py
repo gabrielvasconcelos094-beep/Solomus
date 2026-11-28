@@ -625,11 +625,81 @@ def icon_compass():
     return d
 
 
+def icon_tree():
+    d = Icon(); d.stroke([(12, 23), (12, 13)], 1.2, 1.0, 0.7)
+    d.stroke([(12, 17), (9, 14)], 0.6, 0.6, 0.3); d.stroke([(12, 16), (15, 13)], 0.6, 0.6, 0.3)
+    crown = [(12 + (7 + 0.8 * abs(math.sin(4 * u))) * math.cos(u), 9.5 + (6.2 + 0.8 * abs(math.sin(4 * u))) * math.sin(u)) for u in [2 * math.pi * k / 64 for k in range(65)]]
+    d.stroke(crown, 0.6, 1.0, 0.6); return d
+def icon_mountain():
+    d = Icon(); d.stroke([(2, 20), (9, 7), (13, 13), (16, 9), (22, 20)], 0.6, 1.1, 0.6)
+    d.stroke([(7.3, 10.5), (9, 9.4), (10.6, 10.6)], 0.4, 0.6, 0.4); d.stroke([(2, 20), (22, 20)], 0.4, 0.7, 0.4); return d
+def icon_star():
+    d = Icon(); pts = []
+    for k in range(11):
+        a = -math.pi / 2 + k * math.pi / 5; r = 9.5 if k % 2 == 0 else 4
+        pts.append((12 + r * math.cos(a), 12.5 + r * math.sin(a)))
+    d.stroke(pts, 0.6, 0.9, 0.6); return d
+def icon_shell():
+    d = Icon(); pts = []
+    for k in range(60):
+        t = k / 59 * 3.3 * math.pi; r = 0.6 + 0.92 * t
+        pts.append((12 + r * math.cos(t), 12 + r * math.sin(t) * 0.9))
+    d.stroke(pts, 0.3, 1.0, 0.8); return d
+def icon_mushroom():
+    d = Icon(); cap = [(12 + 9 * math.cos(u), 12 - 7.5 * math.sin(u)) for u in [math.pi * k / 30 for k in range(31)]]
+    d.stroke(cap, 0.7, 1.1, 0.7); d.stroke([(3, 12), (21, 12)], 0.5, 0.7, 0.5)
+    d.stroke([(10, 12), (9.5, 21), (14.5, 21), (14, 12)], 0.6, 0.9, 0.6)
+    for (x, y) in ((8, 8), (13, 6.5), (16, 9.5)): d.dot(x, y, 0.9)
+    return d
+def icon_bird():
+    d = Icon(); d.curve((3, 14), (7, 9), (12, 9), (15, 12), 0.5, 1.1, 0.6); d.curve((15, 12), (17, 9.5), (19, 9), (21, 10), 0.5, 0.8, 0.4)
+    d.curve((3, 14), (8, 17), (13, 17), (15, 12), 0.4, 0.9, 0.5); d.curve((8, 13), (10, 9), (13, 6), (15, 5), 0.3, 0.8, 0.3)
+    d.dot(18.3, 10.6, 0.6); d.stroke([(7, 17), (6, 21)], 0.3, 0.5, 0.3); d.stroke([(10, 17), (10, 21)], 0.3, 0.5, 0.3); return d
+def icon_key():
+    d = Icon(); d.ring(7, 12, 4, 1.0); d.ring(7, 12, 1.4, 0.5)
+    d.stroke([(11, 12), (22, 12)], 0.9, 1.0, 0.8); d.stroke([(18, 12), (18, 16)], 0.8, 0.8, 0.6); d.stroke([(21, 12), (21, 15)], 0.8, 0.8, 0.6); return d
+def icon_envelope():
+    d = Icon(); d.stroke([(3, 6), (21, 6), (21, 18), (3, 18), (3, 6)], 0.8, 0.9, 0.8)
+    d.stroke([(3, 6.5), (12, 13), (21, 6.5)], 0.5, 0.8, 0.5); d.ring(12, 13.5, 1.6, 0.6); return d
+def icon_cup():
+    d = Icon(); body = [(5, 9), (5.5, 15), (8, 18.5), (12, 19), (16, 18.5), (18.5, 15), (19, 9)]
+    d.stroke(body, 0.6, 1.1, 0.6); d.stroke([(5, 9), (19, 9)], 0.6, 0.9, 0.6)
+    handle = [(19 + 2.8 * math.cos(u), 12.5 + 2.6 * math.sin(u)) for u in [-math.pi / 2 + math.pi * k / 16 for k in range(17)]]
+    d.stroke(handle, 0.5, 0.8, 0.5); d.stroke([(3, 21), (21, 21)], 0.4, 0.7, 0.4)
+    for x in (10, 13): d.curve((x, 7), (x - 1, 5.5), (x + 1, 4), (x, 2.5), 0.2, 0.5, 0.2)
+    return d
+def icon_drop():
+    d = Icon(); pts = [(12, 2.5)]
+    for k in range(25):
+        u = math.pi * k / 24
+        pts.append((12 + 6.5 * math.cos(math.pi + u), 15 + 6.5 * math.sin(u)))
+    pts.append((12, 2.5)); d.stroke(pts, 0.6, 1.1, 0.6)
+    d.curve((9, 15), (9, 17), (10, 18.5), (11.5, 19), 0.3, 0.6, 0.3); return d
+def icon_candle():
+    d = Icon(); d.stroke([(8.5, 10), (8.5, 21), (15.5, 21), (15.5, 10), (8.5, 10)], 0.7, 0.9, 0.7)
+    d.stroke([(12, 10), (12, 8)], 0.4, 0.5, 0.4)
+    flame = [(12 + 2 * math.sin(math.pi * k / 20) * (1 - k / 20), 8 - 6 * k / 20) for k in range(21)]
+    flame2 = [(12 - 2 * math.sin(math.pi * k / 20) * (1 - k / 20), 8 - 6 * k / 20) for k in range(21)]
+    d.ink.append((poly_d(flame + flame2[::-1]), 0.35)); d.stroke(flame, 0.3, 0.6, 0.2); d.stroke(flame2, 0.3, 0.6, 0.2); return d
+def icon_lantern():
+    d = Icon(); d.ring(12, 3, 1.2, 0.5); d.stroke([(8, 6), (16, 6)], 0.8, 0.9, 0.8)
+    d.stroke([(8, 6), (7, 18), (17, 18), (16, 6)], 0.6, 0.9, 0.6); d.stroke([(6, 18), (18, 18), (18, 20), (6, 20), (6, 18)], 0.6, 0.8, 0.6)
+    d.stroke([(12, 6), (12, 18)], 0.3, 0.4, 0.3); d.wash_circle(12, 12.5, 2.5); d.ink.append((smooth_d([(12 + 2 * math.cos(u), 12.5 + 3 * math.sin(u)) for u in [2 * math.pi * k / 10 for k in range(10)]]), 0.3)); return d
+def icon_hourglass():
+    d = Icon(); d.stroke([(5, 3), (19, 3)], 0.8, 1.0, 0.8); d.stroke([(5, 21), (19, 21)], 0.8, 1.0, 0.8)
+    d.curve((7, 3), (7, 9), (11, 10.5), (11.6, 12), 0.5, 0.9, 0.4); d.curve((17, 3), (17, 9), (13, 10.5), (12.4, 12), 0.5, 0.9, 0.4)
+    d.curve((11.6, 12), (11, 13.5), (7, 15), (7, 21), 0.4, 0.9, 0.5); d.curve((12.4, 12), (13, 13.5), (17, 15), (17, 21), 0.4, 0.9, 0.5)
+    d.ink.append((poly_d([(8.5, 21), (12, 16.5), (15.5, 21)]), 0.45)); return d
+
+
 SYMBOLS = {
     "symbol_leaf": icon_leaf, "symbol_fern": icon_fern, "symbol_flower": icon_flower, "symbol_sprig": icon_sprig,
     "symbol_seed": icon_seed, "symbol_moon": icon_moon, "symbol_feather": icon_feather, "symbol_wave": icon_wave,
     "symbol_sun": icon_sun, "symbol_book": icon_book, "symbol_ginkgo": icon_ginkgo, "symbol_moth": icon_moth,
-    "symbol_compass": icon_compass,
+    "symbol_compass": icon_compass, "symbol_tree": icon_tree, "symbol_mountain": icon_mountain, "symbol_star": icon_star,
+    "symbol_shell": icon_shell, "symbol_mushroom": icon_mushroom, "symbol_bird": icon_bird, "symbol_key": icon_key,
+    "symbol_envelope": icon_envelope, "symbol_cup": icon_cup, "symbol_drop": icon_drop, "symbol_candle": icon_candle,
+    "symbol_lantern": icon_lantern, "symbol_hourglass": icon_hourglass,
 }
 
 

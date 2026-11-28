@@ -1,6 +1,8 @@
 package com.solomus.app.ui.daily
 
 import com.solomus.app.ui.components.FitText
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import com.solomus.app.ui.components.RichTextView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -178,12 +180,12 @@ fun DailyWordScreen(contentPadding: PaddingValues, openWord: (Long) -> Unit, onA
                 val date = LocalDate.parse(row.day)
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.select(date) }
-                        .semantics(mergeDescendants = true) { contentDescription = "${Dates.long(date)}: ${row.word.text}" }
+                        .semantics(mergeDescendants = true) { contentDescription = "${Dates.long(date)}: ${row.word.headword}" }
                         .padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(Dates.short(date), style = t.mono.copy(fontSize = 12.sp), color = p.inkFaint, modifier = Modifier.width(104.dp))
-                    Text(row.word.text, style = t.wordSmall, color = p.ink, modifier = Modifier.weight(1f))
+                    Text(row.word.headword, style = t.wordSmall, color = p.ink, modifier = Modifier.weight(1f))
                 }
                 HairLine(Modifier.fillMaxWidth())
             }
@@ -200,8 +202,8 @@ private fun DailyCard(w: WordFull, onListen: () -> Unit, onOpen: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         w.language?.let { LanguageLine(it, showEndonym = true) }
         Spacer(Modifier.height(14.dp))
-        FitText(w.word.text, t.wordHero.copy(fontSize = 70.sp), p.ink, textAlign = TextAlign.Center)
-        val script = listOfNotNull(w.word.originalScript, w.word.transliteration).joinToString("  ·  ")
+        FitText(w.word.headword, t.wordHero.copy(fontSize = 70.sp), p.ink, textAlign = TextAlign.Center)
+        val script = w.romanization.orEmpty()
         if (script.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(script, style = t.titleItalic, color = p.inkSoft, textAlign = TextAlign.Center)

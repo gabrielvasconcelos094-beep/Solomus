@@ -61,6 +61,13 @@ data class WordEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val favorite: Boolean = false,
+    /** Imagem opcional: nome do arquivo em files/images (ver ImageStore). */
+    val imageFile: String? = null,
+    val imageCaption: String? = null,
+    /** Moldura de apresentação: "polaroid" ou "plate" (ver ImageFrame). */
+    val imageStyle: String? = null,
+    val imageWidth: Int? = null,
+    val imageHeight: Int? = null,
 )
 
 @Entity(

@@ -13,6 +13,7 @@ import java.io.FileOutputStream
 data class ShareCardContent(
     val word: String,
     val language: String?,
+    /** Linha abaixo do título: a transliteração (ver WordDisplay). */
     val originalScript: String?,
     val ipa: String?,
     val definition: String?,
@@ -23,6 +24,8 @@ data class ShareCardContent(
     val languageCode: String? = null,
     val collectedAt: Long? = null,
     val artSeed: Long = 0,
+    val imageFile: String? = null,
+    val imageCaption: String? = null,
 )
 
 /**
@@ -30,7 +33,7 @@ data class ShareCardContent(
  * o idioma, a grafia original e, no máximo, uma tradução ou significado breve.
  * A ficha completa fica para o PDF (ver [WordPdfRenderer]).
  */
-class ShareCardRenderer(private val context: Context) {
+class ShareCardRenderer(private val context: Context, private val images: com.solomus.app.data.images.ImageStore? = null) {
 
     fun render(content: ShareCardContent, theme: ThemeKey): Bitmap {
         val w = 1080
@@ -102,7 +105,31 @@ class ShareCardRenderer(private val context: Context) {
         }
 
         // Ilustração e assinatura
-        k.drawArt(canvas, Botanical.forSeed(content.artSeed), w - 400, h - 470, 330, alpha = 235)
+        val photo = content.imageFile?.let { images?.load(it, 900) }
+        if (photo != null) {
+            // A fotografia da palavra, como uma Polaroid presa no canto do cartão.
+            val pw = 330f
+            val pad = pw * 0.055f
+            val ratio = (photo.height.toFloat() / photo.width).coerceIn(0.5f, 1.6f)
+            val imgH = (pw - 2 * pad) * ratio
+            val ph = pad + imgH + pw * 0.2f
+            val px = w - pw - 80f
+            val py = h - ph - 150f
+            canvas.save()
+            canvas.rotate(3f, px + pw / 2, py + ph / 2)
+            canvas.drawRect(px + 4f, py + 6f, px + pw + 4f, py + ph + 6f, android.graphics.Paint().apply { color = 0x26000000 })
+            canvas.drawRect(px, py, px + pw, py + ph, android.graphics.Paint().apply { color = 0xFFFBFAF5.toInt() })
+            canvas.drawBitmap(photo, null, android.graphics.RectF(px + pad, py + pad, px + pw - pad, py + pad + imgH), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+            content.imageCaption?.takeIf { it.isNotBlank() }?.let {
+                val cp = k.paint(k.hand, 30f, 0xFF2C3340.toInt())
+                val text = android.text.TextUtils.ellipsize(it, cp, pw - 2 * pad, android.text.TextUtils.TruncateAt.END).toString()
+                canvas.drawText(text, px + pw / 2 - cp.measureText(text) / 2, py + pad + imgH + pw * 0.13f, cp)
+            }
+            canvas.restore()
+            k.drawTape(canvas, px + pw / 2, py + 4f, 120f, 34f, 6f)
+        } else {
+            k.drawArt(canvas, Botanical.forSeed(content.artSeed), w - 400, h - 470, 330, alpha = 235)
+        }
         val foot = h - 110f
         content.collectedAt?.let {
             val p = k.paint(k.hand, 42f, k.soft)

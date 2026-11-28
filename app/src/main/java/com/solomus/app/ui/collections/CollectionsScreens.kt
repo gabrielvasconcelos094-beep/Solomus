@@ -1,6 +1,11 @@
 package com.solomus.app.ui.collections
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.solomus.app.ui.components.ChapterCover
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -32,6 +38,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -117,7 +124,9 @@ fun CollectionsScreen(contentPadding: PaddingValues, openCollection: (Long) -> U
     val collections by vm.collections.collectAsStateWithLifecycle()
     val actions = LocalActions.current
     var editing by remember { mutableStateOf(false) }
+    var book by remember { mutableStateOf(false) }
     val p = Solomus.palette
+    val list = collections
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -132,11 +141,13 @@ fun CollectionsScreen(contentPadding: PaddingValues, openCollection: (Long) -> U
                 art = Botanical.FERN,
             )
             Spacer(Modifier.height(22.dp))
-            GhostButton("Nova coleção", { editing = true }, icon = Icons.Outlined.Add)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostButton("Nova coleção", { editing = true }, icon = Icons.Outlined.Add)
+                if (!list.isNullOrEmpty()) GhostButton("Livro em PDF", { book = true }, icon = Icons.Outlined.PictureAsPdf)
+            }
             Spacer(Modifier.height(12.dp))
             HairLine(Modifier.fillMaxWidth(), color = p.ink.copy(alpha = 0.5f))
         }
-        val list = collections
         if (list != null && list.isEmpty()) {
             item {
                 EmptyState(
@@ -145,11 +156,28 @@ fun CollectionsScreen(contentPadding: PaddingValues, openCollection: (Long) -> U
                 ) { InkButton("Criar a primeira coleção", { editing = true }) }
             }
         }
-        itemsIndexed(list.orEmpty(), key = { _, c -> c.collection.id }) { i, c ->
-            ChapterRow(i + 1, c) { openCollection(c.collection.id) }
+        // Estante: cada coleção com a sua capa.
+        val rows = list.orEmpty().withIndex().chunked(2)
+        items(rows.size, key = { "shelf-$it" }) { r ->
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                rows[r].forEach { (i, c) ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(4.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Abrir ${c.collection.name}") { openCollection(c.collection.id) },
+                    ) {
+                        ChapterCover(
+                            name = c.collection.name, description = null, colorKey = c.collection.colorKey, symbolKey = c.collection.symbolKey,
+                            chapter = i + 1, compact = true,
+                            footer = "${c.wordCount} ${if (c.wordCount == 1) "palavra" else "palavras"}",
+                        )
+                    }
+                }
+                if (rows[r].size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 
+    if (book) BookSheet { book = false }
     if (editing) {
         CollectionEditorDialog(null, onDismiss = { editing = false }) { name, desc, color, symbol ->
             vm.save(null, name, desc, color, symbol, actions::message); editing = false
@@ -216,7 +244,6 @@ fun CollectionDetailScreen(
     if (col == null) {
         Box(Modifier.fillMaxSize().notebookPage()); return
     }
-    val color = CollectionColors.of(col.colorKey)
 
     Column(Modifier.fillMaxSize().notebookPage()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -253,29 +280,13 @@ fun CollectionDetailScreen(
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 120.dp)) {
             item {
-                Box(Modifier.fillMaxWidth()) {
-                    BotanicalSymbol.fromKey(col.symbolKey)?.let {
-                        SymbolIcon(it, color.copy(alpha = 0.85f), 72.dp, Modifier.align(Alignment.TopEnd).padding(top = 10.dp))
-                    }
-                    Column(Modifier.padding(top = 18.dp, end = 80.dp)) {
-                        SmallCaps("Capítulo ${Roman.of(state.index.coerceAtLeast(1))}", color = color)
-                        Spacer(Modifier.height(10.dp))
-                        Text(col.name, style = t.wordLarge, color = p.ink)
-                        col.description?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Text(it, style = t.titleItalic, color = p.inkSoft)
-                        }
-                    }
-                }
+                Spacer(Modifier.height(8.dp))
+                ChapterCover(
+                    name = col.name, description = col.description, colorKey = col.colorKey, symbolKey = col.symbolKey,
+                    chapter = state.index.coerceAtLeast(1),
+                    footer = "${state.words.size} ${if (state.words.size == 1) "palavra" else "palavras"} · desde ${Dates.short(col.createdAt)}",
+                )
                 Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(28.dp).height(3.dp).background(color))
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "${state.words.size} ${if (state.words.size == 1) "palavra" else "palavras"} · desde ${Dates.short(col.createdAt)}",
-                        style = t.metaSmall, color = p.inkFaint,
-                    )
-                }
                 Spacer(Modifier.height(10.dp))
                 HairLine(Modifier.fillMaxWidth())
                 if (state.words.isEmpty()) {
@@ -346,7 +357,7 @@ fun WordPickerDialog(words: List<WordFull>, already: Set<Long>, onDismiss: () ->
                         ) {
                             Checkbox(checked, null, colors = CheckboxDefaults.colors(checkedColor = p.accent))
                             Column {
-                                Text(w.word.text, style = Solomus.type.wordSmall, color = p.ink)
+                                Text(w.word.headword, style = Solomus.type.wordSmall, color = p.ink)
                                 w.language?.let { Text(it.name, style = Solomus.type.metaSmall, color = p.inkFaint) }
                             }
                         }
@@ -367,6 +378,7 @@ fun CollectionEditorDialog(
     onConfirm: (String, String?, String, String?) -> Unit,
 ) {
     val p = Solomus.palette
+    val t = Solomus.type
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description.orEmpty()) }
     var color by remember { mutableStateOf(existing?.colorKey ?: "moss") }
@@ -374,26 +386,32 @@ fun CollectionEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = p.surfaceRaised,
-        title = { Text(if (existing == null) "Nova coleção" else "Editar coleção", style = Solomus.type.wordSmall) },
+        title = { Text(if (existing == null) "Nova coleção" else "Editar coleção", style = t.wordSmall) },
         text = {
-            Column {
-                UnderlineField(name, { name = it }, "Nome", placeholder = "Palavras sobre o tempo", textStyle = Solomus.type.titleItalic)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                // Prévia ao vivo da capa do capítulo.
+                ChapterCover(name, description.ifBlank { null }, color, symbol, chapter = null, compact = true)
+                Spacer(Modifier.height(18.dp))
+                UnderlineField(name, { name = it }, "Nome", placeholder = "Palavras sobre o tempo", textStyle = t.titleItalic)
                 Spacer(Modifier.height(16.dp))
                 UnderlineField(description, { description = it }, "Descrição (opcional)", singleLine = false, placeholder = "O que une estas palavras?")
                 Spacer(Modifier.height(18.dp))
-                SmallCaps("Cor")
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CollectionColors.all.forEach { (key, c) ->
-                        Box(
-                            Modifier.size(32.dp).clip(CircleShape).background(c)
-                                .then(if (key == color) Modifier.border(3.dp, p.paper, CircleShape).border(5.dp, c, CircleShape) else Modifier)
-                                .clickable(role = Role.RadioButton) { color = key }
-                                .semantics { contentDescription = "Cor $key" + if (key == color) ", selecionada" else "" },
-                        )
+                CollectionColors.families.forEach { family ->
+                    SmallCaps(family)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CollectionColors.palette.filter { it.family == family }.forEach { c ->
+                            val sel = c.key == color
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(c.color)
+                                    .then(if (sel) Modifier.border(3.dp, p.surfaceRaised, CircleShape).border(5.dp, CollectionColors.ink(c.key), CircleShape) else Modifier.border(1.dp, p.rule, CircleShape))
+                                    .clickable(role = Role.RadioButton) { color = c.key }
+                                    .semantics { contentDescription = c.label + if (sel) ", selecionada" else "" },
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(14.dp))
                 }
-                Spacer(Modifier.height(18.dp))
                 SmallCaps("Símbolo")
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -401,11 +419,12 @@ fun CollectionEditorDialog(
                         val sel = s.key == symbol
                         Box(
                             Modifier.size(44.dp).clip(CircleShape)
-                                .background(if (sel) p.accentSoft else p.surfaceRaised)
-                                .border(1.dp, if (sel) CollectionColors.of(color) else p.rule, CircleShape)
-                                .clickable(role = Role.RadioButton) { symbol = s.key },
+                                .background(if (sel) CollectionColors.of(color).copy(alpha = 0.22f) else p.surfaceRaised)
+                                .border(1.dp, if (sel) CollectionColors.ink(color) else p.rule, CircleShape)
+                                .clickable(role = Role.RadioButton) { symbol = s.key }
+                                .semantics { contentDescription = s.label + if (sel) ", selecionado" else "" },
                             contentAlignment = Alignment.Center,
-                        ) { SymbolIcon(s, CollectionColors.of(color), 22.dp) }
+                        ) { SymbolIcon(s, CollectionColors.ink(color), 22.dp) }
                     }
                 }
             }

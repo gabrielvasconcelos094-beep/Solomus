@@ -1,6 +1,9 @@
 package com.solomus.app.share
 
 import android.content.ClipData
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
+import com.solomus.app.domain.WordDisplay
 import com.solomus.app.domain.RichText
 import android.content.Context
 import android.content.Intent
@@ -11,11 +14,11 @@ import java.io.File
 
 object Sharing {
 
-    fun wordOnly(w: WordFull): String = w.word.text
+    fun wordOnly(w: WordFull): String = w.headword
 
     fun wordWithDefinition(w: WordFull): String = buildString {
-        append(w.word.text)
-        val meta = listOfNotNull(w.language?.name, w.word.originalScript).joinToString(" · ")
+        append(w.headword)
+        val meta = WordDisplay.identification(w.language?.name, w.romanization)
         if (meta.isNotBlank()) append(" (").append(meta).append(")")
         w.word.ipa?.let { append("\n/").append(it.trim('/', '[', ']')).append("/") }
         w.word.translation?.let { append("\n\n").append(it) }
@@ -29,7 +32,7 @@ object Sharing {
         collection.description?.let { append("\n").append(it) }
         append("\n")
         words.sortedBy { it.word.text.lowercase() }.forEachIndexed { i, w ->
-            append("\n").append(i + 1).append(". ").append(w.word.text)
+            append("\n").append(i + 1).append(". ").append(w.headword)
             w.language?.let { append(" — ").append(it.name) }
             (w.word.translation ?: RichText.plain(w.word.definition))?.let { append(": ").append(it) }
         }

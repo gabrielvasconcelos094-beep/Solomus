@@ -1,6 +1,8 @@
 package com.solomus.app.ui.stats
 
 import androidx.compose.foundation.Canvas
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -194,7 +196,7 @@ fun StatsScreen(onBack: () -> Unit, openWord: (Long) -> Unit) {
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { openWord(w.word.id) }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(w.word.text, style = t.wordSmall, color = p.ink, modifier = Modifier.weight(1f))
+                    Text(w.word.headword, style = t.wordSmall, color = p.ink, modifier = Modifier.weight(1f))
                     Text(Dates.short(w.word.createdAt), style = t.mono.copy(fontSize = 12.sp), color = p.inkFaint)
                 }
                 HairLine(Modifier.fillMaxWidth())

@@ -120,7 +120,7 @@ object WidgetRenderer {
             WidgetStyle.EDITORIAL -> {
                 meta(R.id.meta_language, word?.language?.lowercase(), palette.hand)
                 meta(R.id.meta_original, word?.let { w ->
-                    listOfNotNull(w.originalScript, w.transliteration?.let { "($it)" }).joinToString("  ").ifBlank { null }
+                    w.transliteration
                 }, palette.meta)
                 meta(R.id.meta_number, if (spec.showNumber) word?.catalogLabel?.replace("Nº ", "") else null, palette.meta)
                 tint(views, R.id.margin_a, palette.margin, compact = false)

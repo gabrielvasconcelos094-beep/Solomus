@@ -57,6 +57,19 @@ enum class BotanicalSymbol(val key: String, @DrawableRes val res: Int, val label
     SUN("sun", R.drawable.symbol_sun, "Sol"),
     COMPASS("compass", R.drawable.symbol_compass, "Bússola"),
     BOOK("book", R.drawable.symbol_book, "Livro"),
+    TREE("tree", R.drawable.symbol_tree, "Árvore"),
+    MOUNTAIN("mountain", R.drawable.symbol_mountain, "Montanha"),
+    STAR("star", R.drawable.symbol_star, "Estrela"),
+    SHELL("shell", R.drawable.symbol_shell, "Concha"),
+    MUSHROOM("mushroom", R.drawable.symbol_mushroom, "Cogumelo"),
+    BIRD("bird", R.drawable.symbol_bird, "Pássaro"),
+    KEY("key", R.drawable.symbol_key, "Chave"),
+    ENVELOPE("envelope", R.drawable.symbol_envelope, "Carta"),
+    CUP("cup", R.drawable.symbol_cup, "Xícara"),
+    DROP("drop", R.drawable.symbol_drop, "Gota"),
+    CANDLE("candle", R.drawable.symbol_candle, "Vela"),
+    LANTERN("lantern", R.drawable.symbol_lantern, "Lanterna"),
+    HOURGLASS("hourglass", R.drawable.symbol_hourglass, "Ampulheta"),
     ;
 
     companion object {

@@ -16,7 +16,9 @@ private const val W_COLUMNS = """
     w.originalScript AS w_originalScript, w.transliteration AS w_transliteration, w.ipa AS w_ipa,
     w.definition AS w_definition, w.translation AS w_translation, w.note AS w_note,
     w.example AS w_example, w.foundSentence AS w_foundSentence, w.source AS w_source,
-    w.createdAt AS w_createdAt, w.updatedAt AS w_updatedAt, w.favorite AS w_favorite
+    w.createdAt AS w_createdAt, w.updatedAt AS w_updatedAt, w.favorite AS w_favorite,
+    w.imageFile AS w_imageFile, w.imageCaption AS w_imageCaption, w.imageStyle AS w_imageStyle,
+    w.imageWidth AS w_imageWidth, w.imageHeight AS w_imageHeight
 """
 
 @Dao
@@ -98,6 +100,9 @@ interface WordDao {
 
     @Query("SELECT * FROM words WHERE lower(text) = lower(:text)")
     suspend fun findByText(text: String): List<WordEntity>
+
+    @Query("SELECT imageFile FROM words WHERE imageFile IS NOT NULL")
+    suspend fun imageFiles(): List<String>
 
     @Query("SELECT * FROM words WHERE uid = :uid")
     suspend fun findByUid(uid: String): WordEntity?

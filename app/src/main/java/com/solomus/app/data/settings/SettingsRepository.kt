@@ -147,6 +147,19 @@ data class WidgetDefaults(
     val showNextButton: Boolean = true,
 )
 
+/** Preferências do livro em PDF (lembradas entre exportações). */
+data class BookPrefs(
+    val title: String = "Caderno de palavras",
+    val subtitle: String = "",
+    val signature: String = "",
+    val theme: ThemeKey = ThemeKey.CADERNO,
+    val cover: Boolean = true,
+    val toc: Boolean = true,
+    val onePerPage: Boolean = false,
+    val gallery: Boolean = true,
+    val loose: Boolean = true,
+)
+
 data class AppSettings(
     val theme: ThemeKey = ThemeKey.CADERNO,
     val darkMode: DarkMode = DarkMode.SYSTEM,
@@ -167,6 +180,7 @@ data class AppSettings(
     val speakOriginalScript: Boolean = true,
     val widgetDefaults: WidgetDefaults = WidgetDefaults(),
     val contemplativeShowDefinition: Boolean = false,
+    val book: BookPrefs = BookPrefs(),
 )
 
 class SettingsRepository(private val context: Context) {
@@ -199,6 +213,15 @@ class SettingsRepository(private val context: Context) {
         val wNumber = booleanPreferencesKey("w_number")
         val wNext = booleanPreferencesKey("w_next")
         val contemplativeDefinition = booleanPreferencesKey("contemplative_definition")
+        val bookTitle = stringPreferencesKey("book_title")
+        val bookSubtitle = stringPreferencesKey("book_subtitle")
+        val bookSignature = stringPreferencesKey("book_signature")
+        val bookTheme = stringPreferencesKey("book_theme")
+        val bookCover = booleanPreferencesKey("book_cover")
+        val bookToc = booleanPreferencesKey("book_toc")
+        val bookOnePerPage = booleanPreferencesKey("book_one_per_page")
+        val bookGallery = booleanPreferencesKey("book_gallery")
+        val bookLoose = booleanPreferencesKey("book_loose")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -234,6 +257,17 @@ class SettingsRepository(private val context: Context) {
                     showNextButton = p[K.wNext] ?: true,
                 ),
                 contemplativeShowDefinition = p[K.contemplativeDefinition] ?: false,
+                book = BookPrefs(
+                    title = p[K.bookTitle] ?: "Caderno de palavras",
+                    subtitle = p[K.bookSubtitle].orEmpty(),
+                    signature = p[K.bookSignature].orEmpty(),
+                    theme = ThemeKey.fromKey(p[K.bookTheme]).let { if (it == ThemeKey.NOTURNO) ThemeKey.CADERNO else it },
+                    cover = p[K.bookCover] ?: true,
+                    toc = p[K.bookToc] ?: true,
+                    onePerPage = p[K.bookOnePerPage] ?: false,
+                    gallery = p[K.bookGallery] ?: true,
+                    loose = p[K.bookLoose] ?: true,
+                ),
             )
         }
 
@@ -257,6 +291,18 @@ class SettingsRepository(private val context: Context) {
     suspend fun setTtsEngine(v: String?) = edit { if (v == null) it.remove(K.ttsEngine) else it[K.ttsEngine] = v }
     suspend fun setSpeakOriginalScript(v: Boolean) = edit { it[K.speakOriginal] = v }
     suspend fun setContemplativeShowDefinition(v: Boolean) = edit { it[K.contemplativeDefinition] = v }
+
+    suspend fun setBookPrefs(b: BookPrefs) = edit {
+        it[K.bookTitle] = b.title
+        it[K.bookSubtitle] = b.subtitle
+        it[K.bookSignature] = b.signature
+        it[K.bookTheme] = b.theme.key
+        it[K.bookCover] = b.cover
+        it[K.bookToc] = b.toc
+        it[K.bookOnePerPage] = b.onePerPage
+        it[K.bookGallery] = b.gallery
+        it[K.bookLoose] = b.loose
+    }
 
     suspend fun setWidgetDefaults(d: WidgetDefaults) = edit {
         it[K.wStyle] = d.style.key

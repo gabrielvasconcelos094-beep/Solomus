@@ -1,6 +1,8 @@
 package com.solomus.app.ui.home
 
 import com.solomus.app.ui.components.FitText
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -305,8 +307,8 @@ private fun FeaturedCard(w: WordFull, number: Int?, onClick: () -> Unit) {
                 number?.let { HandNote(catalogNumber(it).replace("Nº ", "nº "), color = p.inkFaint, size = 18.sp, rotation = 3f) }
             }
             Spacer(Modifier.height(16.dp))
-            FitText(w.word.text, t.wordHero, p.ink)
-            val sub = listOfNotNull(w.word.originalScript, w.word.transliteration).joinToString("  ·  ")
+            FitText(w.word.headword, t.wordHero, p.ink)
+            val sub = w.romanization.orEmpty()
             if (sub.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(sub, style = t.titleItalic, color = p.inkSoft)
@@ -336,7 +338,7 @@ private fun FeaturedCard(w: WordFull, number: Int?, onClick: () -> Unit) {
 fun ChapterRow(index: Int, item: CollectionWithCount, onClick: () -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
-    val color = CollectionColors.of(item.collection.colorKey)
+    val color = CollectionColors.ink(item.collection.colorKey)
     Row(
         Modifier
             .fillMaxWidth()

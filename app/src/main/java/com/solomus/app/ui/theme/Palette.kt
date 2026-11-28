@@ -2,6 +2,7 @@ package com.solomus.app.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.solomus.app.data.settings.ThemeKey
 
 /**
@@ -155,21 +156,71 @@ object Palettes {
     }
 }
 
-/** Cores disponíveis para identidade das coleções. */
+/** Uma cor de coleção, com sua família. */
+data class CollectionColor(val key: String, val label: String, val color: Color, val family: String)
+
+/**
+ * Cores das coleções, em famílias. As chaves antigas continuam válidas.
+ * Pastéis e tons claros ganham uma versão “tinta” mais escura para textos e símbolos sobre o papel.
+ */
 object CollectionColors {
-    val all: List<Pair<String, Color>> = listOf(
-        "moss" to Color(0xFF5E6E4E),
-        "sage" to Color(0xFF8A9A7B),
-        "olive" to Color(0xFF6B6B2E),
-        "terracotta" to Color(0xFFA4553A),
-        "clay" to Color(0xFFC08A6A),
-        "ochre" to Color(0xFFB08A3E),
-        "wine" to Color(0xFF7A3B3F),
-        "bark" to Color(0xFF7A5A3A),
-        "slate" to Color(0xFF5D6B72),
-        "ink" to Color(0xFF2F4A6B),
-        "lavender" to Color(0xFF7C6F8E),
+    const val INKS = "Tintas"
+    const val EARTH = "Terrosos"
+    const val NATURE = "Naturais"
+    const val PASTEL = "Pastéis"
+
+    val palette: List<CollectionColor> = listOf(
+        CollectionColor("moss", "Musgo", Color(0xFF5E6E4E), INKS),
+        CollectionColor("olive", "Oliva", Color(0xFF6B6B2E), INKS),
+        CollectionColor("terracotta", "Terracota", Color(0xFFA4553A), INKS),
+        CollectionColor("wine", "Vinho", Color(0xFF7A3B3F), INKS),
+        CollectionColor("ink", "Azul-tinta", Color(0xFF2F4A6B), INKS),
+        CollectionColor("slate", "Ardósia", Color(0xFF5D6B72), INKS),
+        CollectionColor("lavender", "Lavanda", Color(0xFF7C6F8E), INKS),
+        CollectionColor("sepia", "Sépia", Color(0xFF6F5338), EARTH),
+        CollectionColor("bark", "Casca", Color(0xFF7A5A3A), EARTH),
+        CollectionColor("rust", "Ferrugem", Color(0xFF9A4A2A), EARTH),
+        CollectionColor("clay", "Argila", Color(0xFFC08A6A), EARTH),
+        CollectionColor("ochre", "Ocre", Color(0xFFB08A3E), EARTH),
+        CollectionColor("umber", "Terra de sombra", Color(0xFF5B4636), EARTH),
+        CollectionColor("charcoal", "Carvão", Color(0xFF3E3B36), EARTH),
+        CollectionColor("sage", "Sálvia", Color(0xFF8A9A7B), NATURE),
+        CollectionColor("lichen", "Líquen", Color(0xFF8C9A6A), NATURE),
+        CollectionColor("pine", "Pinho", Color(0xFF2F4F3E), NATURE),
+        CollectionColor("sea", "Mar", Color(0xFF3F6E7A), NATURE),
+        CollectionColor("plum", "Ameixa", Color(0xFF6B4462), NATURE),
+        CollectionColor("honey", "Mel", Color(0xFFC58B2C), NATURE),
+        CollectionColor("wheat", "Trigo", Color(0xFFC9A86A), NATURE),
+        CollectionColor("rose", "Rosa-chá", Color(0xFFE4B7AE), PASTEL),
+        CollectionColor("peach", "Pêssego", Color(0xFFEBC3A0), PASTEL),
+        CollectionColor("sand", "Areia", Color(0xFFE2D3B5), PASTEL),
+        CollectionColor("pistachio", "Pistache", Color(0xFFD4DBA8), PASTEL),
+        CollectionColor("mint", "Menta", Color(0xFFBFD8C2), PASTEL),
+        CollectionColor("sky", "Céu", Color(0xFFB8CEDC), PASTEL),
+        CollectionColor("lilac", "Lilás", Color(0xFFC9BEDD), PASTEL),
+        CollectionColor("mist", "Névoa", Color(0xFFCED0CB), PASTEL),
     )
 
-    fun of(key: String?): Color = all.firstOrNull { it.first == key }?.second ?: all.first().second
+    val families = listOf(INKS, EARTH, NATURE, PASTEL)
+
+    /** Compatibilidade: pares (chave, cor). */
+    val all: List<Pair<String, Color>> = palette.map { it.key to it.color }
+
+    fun find(key: String?): CollectionColor = palette.firstOrNull { it.key == key } ?: palette.first()
+
+    /** Cor de preenchimento (capas, faixas, marcadores). */
+    fun of(key: String?): Color = find(key).color
+
+    fun isLight(key: String?): Boolean = of(key).luminance() > 0.45f
+
+    /** Cor para texto e símbolos sobre papel claro: pastéis são escurecidos até ficarem legíveis. */
+    fun ink(key: String?): Color {
+        val c = of(key)
+        if (c.luminance() <= 0.3f) return c
+        val k = if (c.luminance() > 0.45f) 0.46f else 0.72f
+        return Color(c.red * k, c.green * k, c.blue * k, 1f)
+    }
+
+    /** Cor legível sobre a própria cor de preenchimento (capa do capítulo). */
+    fun onFill(key: String?): Color = if (isLight(key)) ink(key) else Color(0xFFFBF8F1)
 }

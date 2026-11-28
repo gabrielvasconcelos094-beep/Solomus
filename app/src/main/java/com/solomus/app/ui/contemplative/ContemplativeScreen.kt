@@ -1,6 +1,8 @@
 package com.solomus.app.ui.contemplative
 
 import com.solomus.app.ui.components.FitText
+import com.solomus.app.domain.romanization
+import com.solomus.app.domain.headword
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -156,10 +158,10 @@ fun ContemplativeScreen(collectionId: Long?, onClose: () -> Unit, openWord: (Lon
                 w.language?.let { com.solomus.app.ui.components.LanguageLine(it, showEndonym = true, color = p.inkFaint) }
                 Spacer(Modifier.height(18.dp))
                 FitText(
-                    w.word.text, t.wordHero.copy(fontSize = 76.sp), p.ink,
+                    w.word.headword, t.wordHero.copy(fontSize = 76.sp), p.ink,
                     Modifier.clickable(role = Role.Button) { openWord(w.word.id) }, textAlign = TextAlign.Center,
                 )
-                w.word.originalScript?.let {
+                w.romanization?.let {
                     Spacer(Modifier.height(12.dp))
                     Text(it, style = t.titleItalic.copy(fontSize = 26.sp), color = p.inkSoft, textAlign = TextAlign.Center)
                 }

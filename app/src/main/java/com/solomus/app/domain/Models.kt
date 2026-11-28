@@ -55,9 +55,30 @@ data class WordDraft(
     val foundSentence: String = "",
     val source: String = "",
     val favorite: Boolean = false,
+    val image: WordImage? = null,
     val categories: List<String> = emptyList(),
     val collectionIds: Set<Long> = emptySet(),
 )
+
+/** Imagem associada a uma palavra. */
+data class WordImage(
+    val file: String,
+    val width: Int,
+    val height: Int,
+    val caption: String = "",
+    val frame: ImageFrame = ImageFrame.POLAROID,
+)
+
+/** Moldura de apresentação da imagem, escolhida pelo tipo de imagem. */
+enum class ImageFrame(val key: String, val label: String, val description: String) {
+    POLAROID("polaroid", "Polaroid", "Para fotografias: borda clara e legenda à mão"),
+    PLATE("plate", "Prancha", "Para ilustrações e gravuras: moldura fina e legenda em versalete"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: POLAROID
+    }
+}
 
 object TextNormalizer {
     private val marks = "\\p{Mn}+".toRegex()

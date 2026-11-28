@@ -26,8 +26,8 @@ android {
         applicationId = "com.solomus.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -68,6 +68,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    // Esquemas do Room disponíveis para os testes de migração (apenas no build de depuração).
+    sourceSets {
+        getByName("debug").assets.srcDir("$projectDir/schemas")
     }
     testOptions {
         unitTests {

@@ -52,7 +52,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 
-private const val MAX_IMPORT_BYTES = 30L * 1024 * 1024
 
 @Composable
 fun DataSettings(onBack: () -> Unit) {
@@ -84,15 +83,33 @@ fun DataSettings(onBack: () -> Unit) {
         }
     }
 
-    fun readAndPreview(read: suspend () -> String) {
+    fun previewFrom(read: suspend () -> ImportPreview) {
         scope.launch {
             busy = true
-            val result = runCatching { read() }.mapCatching { backup.preview(it).getOrThrow() }
+            val result = runCatching { read() }
             busy = false
             result.onSuccess { preview = it }.onFailure { actions.message(it.message ?: "Arquivo inválido.") }
         }
     }
 
+    val exportZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { backup.exportZip(it) } ?: error("Não foi possível abrir o arquivo.")
+                }
+            }
+            busy = false
+            result.onSuccess { r ->
+                val size = if (r.bytes > 1024 * 1024) "%.1f MB".format(r.bytes / 1048576.0) else "${r.bytes / 1024} KB"
+                actions.message(
+                    "Backup completo: ${r.words} palavras e ${r.images} imagens ($size)." +
+                        if (r.missingImages > 0) " ${r.missingImages} imagem(ns) não encontrada(s) no aparelho." else "",
+                )
+            }.onFailure { actions.message("Falha ao exportar: ${it.message}") }
+        }
+    }
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         write(uri, backup::exportJson, "Backup completo exportado.")
     }
@@ -100,11 +117,9 @@ fun DataSettings(onBack: () -> Unit) {
         write(uri, backup::exportCsv, "Planilha CSV exportada.")
     }
     val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) readAndPreview {
+        if (uri != null) previewFrom {
             withContext(Dispatchers.IO) {
-                val size = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1
-                if (size > MAX_IMPORT_BYTES) error("Arquivo grande demais para um backup do Solomus.")
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                context.contentResolver.openInputStream(uri)?.use { backup.previewStream(it).getOrThrow() }
                     ?: error("Não foi possível ler o arquivo.")
             }
         }
@@ -119,16 +134,22 @@ fun DataSettings(onBack: () -> Unit) {
         SectionLabel("Exportar")
         Spacer(Modifier.height(12.dp))
         val stamp = LocalDate.now().toString()
-        GhostButton("Backup completo (JSON)", { exportJson.launch("solomus-backup-$stamp.json") }, icon = Icons.Outlined.Download)
+        GhostButton("Backup completo, com imagens (.zip)", { exportZip.launch("solomus-backup-$stamp.zip") }, icon = Icons.Outlined.Download)
+        Spacer(Modifier.height(10.dp))
+        GhostButton("Somente texto (JSON)", { exportJson.launch("solomus-backup-$stamp.json") }, icon = Icons.Outlined.Download)
         Spacer(Modifier.height(10.dp))
         GhostButton("Planilha (CSV)", { exportCsv.launch("solomus-palavras-$stamp.csv") }, icon = Icons.Outlined.TableChart)
-        Spacer(Modifier.height(6.dp))
-        Text("O JSON guarda tudo: palavras, coleções, categorias, relações e histórico. O CSV é para leitura em planilhas.", style = t.metaSmall, color = p.inkFaint)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "O .zip é o backup completo: palavras, coleções, categorias, relações, histórico e as imagens, verificadas na restauração. " +
+                "O JSON guarda os mesmos dados, sem as imagens. O CSV é uma planilha para leitura, sem imagens nem coleções detalhadas.",
+            style = t.metaSmall, color = p.inkFaint,
+        )
 
         Spacer(Modifier.height(26.dp))
         SectionLabel("Importar e restaurar")
         Spacer(Modifier.height(12.dp))
-        GhostButton("Escolher arquivo de backup", { importJson.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, icon = Icons.Outlined.Upload)
+        GhostButton("Escolher arquivo de backup", { importJson.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/plain", "application/octet-stream")) }, icon = Icons.Outlined.Upload)
         Spacer(Modifier.height(6.dp))
         Text(
             "Antes de aplicar, você verá uma prévia e escolherá entre mesclar ou substituir. Arquivos inválidos são recusados sem tocar na biblioteca.",
@@ -142,7 +163,7 @@ fun DataSettings(onBack: () -> Unit) {
         SectionLabel("Cópias de segurança automáticas")
         Spacer(Modifier.height(8.dp))
         Text(
-            "Criadas sempre que uma importação substitui a biblioteca (até ${BackupManager.MAX_SAFETY_COPIES}).",
+            "Criadas, com as imagens, sempre que uma importação substitui a biblioteca (até ${BackupManager.MAX_SAFETY_COPIES}).",
             style = t.metaSmall, color = p.inkFaint,
         )
         if (copies.isEmpty()) {
@@ -151,7 +172,7 @@ fun DataSettings(onBack: () -> Unit) {
         copies.forEach { copy ->
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                    readAndPreview { withContext(Dispatchers.IO) { File(copy.file.path).readText() } }
+                    previewFrom { withContext(Dispatchers.IO) { File(copy.file.path).inputStream().use { backup.previewStream(it).getOrThrow() } } }
                 }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -166,15 +187,18 @@ fun DataSettings(onBack: () -> Unit) {
     }
 
     preview?.let { pv ->
-        ImportDialog(pv, onDismiss = { preview = null }) { mode ->
+        ImportDialog(pv, onDismiss = { backup.discard(pv); preview = null }) { mode ->
             preview = null
             scope.launch {
                 busy = true
-                val result = runCatching { backup.apply(pv.backup, mode) }
+                val result = runCatching { withContext(Dispatchers.IO) { backup.apply(pv, mode) } }
                 busy = false
                 refresh++
                 result.onSuccess { r ->
-                    actions.message("Importação concluída: ${r.added} nova(s), ${r.updated} atualizada(s), ${r.skipped} mantida(s).")
+                    actions.message(
+                        "Importação concluída: ${r.added} nova(s), ${r.updated} atualizada(s), ${r.skipped} mantida(s)" +
+                            if (r.images > 0) ", ${r.images} imagem(ns)." else ".",
+                    )
                 }.onFailure { actions.message("A importação falhou e nada foi alterado: ${it.message}") }
             }
         }
@@ -197,6 +221,11 @@ private fun ImportDialog(pv: ImportPreview, onDismiss: () -> Unit, onConfirm: (I
                 Spacer(Modifier.height(8.dp))
                 Text("${pv.totalWords} palavras · ${pv.collections} coleções · ${pv.relations} relações", style = t.meta, color = p.ink)
                 Text("${pv.newWords} novas · ${pv.duplicates.size} já existentes", style = t.meta, color = p.inkSoft)
+                if (pv.isFullBackup) {
+                    Text("${pv.imagesValid} de ${pv.imagesInFile} imagens verificadas", style = t.meta, color = p.inkSoft)
+                } else {
+                    Text("Backup somente de texto: nenhuma imagem será alterada.", style = t.metaSmall, color = p.inkFaint)
+                }
                 if (pv.duplicates.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
