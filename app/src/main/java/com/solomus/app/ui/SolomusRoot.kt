@@ -275,7 +275,8 @@ private fun SolomusNavHost(nav: NavHostController, padding: PaddingValues) {
         composable(Routes.STATS) { StatsScreen(onBack = back, openWord = openWord) }
         composable(SettingsPage.APPEARANCE.route) { AppearanceSettings(back) }
         composable(SettingsPage.WIDGET.route) { WidgetSettings(back) }
-        composable(SettingsPage.LIBRARY.route) { LibrarySettings(back) }
+        composable(SettingsPage.LIBRARY.route) { LibrarySettings(back) { nav.navigate(SettingsPage.ORGANIZE.route) } }
+        composable(SettingsPage.ORGANIZE.route) { com.solomus.app.ui.settings.OrganizerScreen(back) }
         composable(SettingsPage.AUDIO.route) { AudioSettings(back) }
         composable(SettingsPage.DATA.route) { DataSettings(back) }
         composable(SettingsPage.ABOUT.route) { AboutScreen(back) }

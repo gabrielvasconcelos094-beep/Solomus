@@ -84,6 +84,7 @@ import com.solomus.app.domain.RelationType
 import com.solomus.app.domain.catalogNumber
 import com.solomus.app.ui.LocalActions
 import com.solomus.app.ui.components.Botanical
+import com.solomus.app.ui.components.CategoryTag
 import com.solomus.app.ui.components.BotanicalArt
 import com.solomus.app.ui.components.FilterPill
 import com.solomus.app.ui.components.HairLine
@@ -111,7 +112,10 @@ data class WordDetailState(
     val suggestions: List<WordFull> = emptyList(),
     val allWords: List<WordFull> = emptyList(),
     val collections: List<CollectionWithCount> = emptyList(),
-)
+    val relationTypes: List<com.solomus.app.data.db.RelationTypeEntity> = emptyList(),
+) {
+    fun typeLabel(key: String): String = relationTypes.firstOrNull { it.key == key }?.label ?: RelationType.fromKey(key).label
+}
 
 class WordDetailViewModel(private val c: AppContainer, private val id: Long) : ViewModel() {
     val state: StateFlow<WordDetailState> = combine(
@@ -119,9 +123,10 @@ class WordDetailViewModel(private val c: AppContainer, private val id: Long) : V
         c.library.observeRelations(id),
         c.library.observeWords(),
         c.library.observeCatalogNumbers(),
-        c.library.observeCollections(),
-    ) { word, relations, all, numbers, collections ->
+        combine(c.library.observeCollections(), c.library.observeRelationTypes()) { a, b -> a to b },
+    ) { word, relations, all, numbers, (collections, types) ->
         WordDetailState(
+            relationTypes = types,
             loading = false,
             word = word,
             number = numbers[id],
@@ -149,7 +154,7 @@ class WordDetailViewModel(private val c: AppContainer, private val id: Long) : V
         c.library.addToCollection(cid, listOf(id))
     }
 
-    fun addRelation(otherId: Long, type: RelationType, note: String?, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+    fun addRelation(otherId: Long, type: String, note: String?, onResult: (Boolean) -> Unit) = viewModelScope.launch {
         onResult(c.library.addRelation(id, otherId, type, note))
     }
 
@@ -287,7 +292,7 @@ fun WordDetailScreen(
             if (item.categories.isNotEmpty()) {
                 Field("Categorias") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item.categories.forEach { Tag(it.name) }
+                        item.categories.forEach { CategoryTag(it) }
                     }
                 }
             }
@@ -306,7 +311,7 @@ fun WordDetailScreen(
                 if (state.relations.isEmpty()) {
                     Text("Relacione esta palavra a outras por significado, sonoridade, origem, tema ou memória.", style = t.bodySmall, color = p.inkFaint)
                 }
-                state.relations.forEach { r -> RelationRow(r, { openWord(r.word.id) }, { vm.removeRelation(r.relationId) }) }
+                state.relations.forEach { r -> RelationRow(r, state.typeLabel(r.type), { openWord(r.word.id) }, { vm.removeRelation(r.relationId) }) }
             }
             if (state.suggestions.isNotEmpty()) {
                 Field("Palavras próximas") {
@@ -357,6 +362,7 @@ fun WordDetailScreen(
     }
     if (showRelation) {
         RelationDialog(
+            types = state.relationTypes,
             source = item,
             candidates = state.allWords.filter { it.word.id != w.id },
             onDismiss = { showRelation = false },
@@ -423,20 +429,19 @@ private fun Quote(text: String?, source: String?) {
 }
 
 @Composable
-private fun RelationRow(r: RelatedWordRow, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun RelationRow(r: RelatedWordRow, typeLabel: String, onClick: () -> Unit, onRemove: () -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
-    val type = RelationType.fromKey(r.type)
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "${r.word.headword}, relação por ${type.label.lowercase()}" }
+            .semantics(mergeDescendants = true) { contentDescription = "${r.word.headword}, relação por ${typeLabel.lowercase()}" }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            SmallCaps(type.label, color = p.secondary)
+            SmallCaps(typeLabel, color = p.secondary)
             Text(r.word.headword, style = t.wordSmall, color = p.ink)
             r.note?.let { Text(it, style = t.metaSmall.copy(fontStyle = FontStyle.Italic), color = p.inkSoft) }
         }

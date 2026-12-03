@@ -110,6 +110,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
     }
 
     private val width = (RIGHT - LEFT).toInt()
+    private var typeLabels: Map<String, String> = emptyMap()
 
     // ================================================================== paginação
 
@@ -203,7 +204,8 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
 
     // ================================================================== ficha individual
 
-    fun renderWord(item: WordFull, relations: List<RelatedWordRow>, number: Int?, theme: ThemeKey): File {
+    fun renderWord(item: WordFull, relations: List<RelatedWordRow>, number: Int?, theme: ThemeKey, typeLabels: Map<String, String> = emptyMap()): File {
+        this.typeLabels = typeLabels
         val k = PrintKit(context, theme)
         val pager = Pager(k, sinkFactory())
         pager.runningRight = number?.let { catalogNumber(it) }
@@ -277,7 +279,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
             section(
                 "Relações",
                 relations.joinToString("\n") { r ->
-                    RelationType.fromKey(r.type).label.lowercase() + " — " + r.word.headword + (r.note?.let { " ($it)" } ?: "")
+                    (typeLabels[r.type] ?: RelationType.fromKey(r.type).label).lowercase() + " — " + r.word.headword + (r.note?.let { " ($it)" } ?: "")
                 },
                 k.paint(k.body, 10.5f, k.ink),
             )

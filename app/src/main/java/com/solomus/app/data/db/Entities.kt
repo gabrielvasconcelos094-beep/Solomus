@@ -77,6 +77,10 @@ data class WordEntity(
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+    /** Identidade visual opcional (mesmas chaves das coleções). */
+    val colorKey: String? = null,
+    val symbolKey: String? = null,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 )
 
 @Entity(
@@ -107,6 +111,17 @@ data class CollectionEntity(
     /** Chave do símbolo botânico opcional (ver BotanicalSymbol). */
     val symbolKey: String? = null,
     val createdAt: Long,
+    /** Ordem dos capítulos (definida pelo usuário). */
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
+)
+
+/** Tipo de relação entre palavras: os seis iniciais e os criados pelo usuário. */
+@Entity(tableName = "relation_types")
+data class RelationTypeEntity(
+    @PrimaryKey val key: String,
+    val label: String,
+    val sortOrder: Int,
+    val builtin: Boolean,
 )
 
 @Entity(
@@ -226,6 +241,10 @@ data class DailyWordRow(
     val day: String,
     @Embedded(prefix = "w_") val word: WordEntity,
 )
+
+data class IdUsage(val id: Long, val uses: Int)
+
+data class KeyUsage(val key: String, val uses: Int)
 
 data class CategoryUsage(
     val name: String,

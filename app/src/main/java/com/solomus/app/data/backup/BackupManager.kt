@@ -346,7 +346,6 @@ class BackupManager(
                 db.dailyWordDao().upsert(DailyWordEntity(d.day, id, clock()))
             }
         }
-        db.categoryDao().pruneUnused()
         return ImportReport(added, updated, skipped, restoredImages)
     }
 

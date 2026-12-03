@@ -18,7 +18,10 @@ import com.solomus.app.domain.RelationType
 import com.solomus.app.domain.WordImage
 import com.solomus.app.domain.TextNormalizer
 import com.solomus.app.domain.WordDraft
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
@@ -30,6 +33,8 @@ class LibraryRepository(
     private val db: SolomusDatabase,
     private val images: ImageStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Escopo do app: quando presente, todas as telas compartilham uma única observação da biblioteca. */
+    private val scope: CoroutineScope? = null,
 ) {
     private val words = db.wordDao()
     private val languages = db.languageDao()
@@ -39,7 +44,11 @@ class LibraryRepository(
 
     // ---------- Palavras ----------
 
-    fun observeWords(): Flow<List<WordFull>> = words.observeAll()
+    private val sharedWords: Flow<List<WordFull>> =
+        scope?.let { words.observeAll().shareIn(it, SharingStarted.WhileSubscribed(5_000), replay = 1) } ?: words.observeAll()
+
+    /** A biblioteca completa. Com escopo, uma só consulta atende a todas as telas abertas. */
+    fun observeWords(): Flow<List<WordFull>> = sharedWords
     fun observeWord(id: Long): Flow<WordFull?> = words.observeById(id)
     fun observeCount(): Flow<Int> = words.observeCount()
 
@@ -134,18 +143,15 @@ class LibraryRepository(
         val clean = names.map(TextNormalizer::categoryName).filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
         val ids = clean.map { name ->
-            categories.findByName(name)?.id ?: categories.insert(CategoryEntity(name = name))
+            categories.findByName(name)?.id ?: categories.insert(CategoryEntity(name = name, sortOrder = categories.nextOrder()))
         }
+        // Categorias sem palavras são mantidas: são do usuário, que decide quando excluí-las.
         if (ids.isNotEmpty()) categories.link(ids.map { WordCategoryCrossRef(wordId, it) })
-        categories.pruneUnused()
     }
 
     suspend fun deleteWord(id: Long) {
         val image = words.getById(id)?.imageFile
-        db.withTransaction {
-            words.delete(id)
-            categories.pruneUnused()
-        }
+        words.delete(id)
         images?.delete(image)
     }
 
@@ -202,6 +208,7 @@ class LibraryRepository(
                     colorKey = colorKey,
                     symbolKey = symbolKey,
                     createdAt = clock(),
+                    sortOrder = collections.nextOrder(),
                 ),
             )
         } else {
@@ -231,11 +238,16 @@ class LibraryRepository(
 
     fun observeRelations(wordId: Long): Flow<List<RelatedWordRow>> = relations.observeFor(wordId)
 
-    suspend fun addRelation(wordId: Long, otherId: Long, type: RelationType, note: String?): Boolean {
+    fun observeRelationTypes() = db.relationTypeDao().observeAll()
+
+    suspend fun addRelation(wordId: Long, otherId: Long, type: RelationType, note: String?): Boolean =
+        addRelation(wordId, otherId, type.key, note)
+
+    suspend fun addRelation(wordId: Long, otherId: Long, typeKey: String, note: String?): Boolean {
         if (wordId == otherId) return false
         val (a, b) = if (wordId < otherId) wordId to otherId else otherId to wordId
         val id = relations.insert(
-            WordRelationEntity(wordAId = a, wordBId = b, type = type.key, note = TextNormalizer.orNull(note), createdAt = clock()),
+            WordRelationEntity(wordAId = a, wordBId = b, type = typeKey, note = TextNormalizer.orNull(note), createdAt = clock()),
         )
         return id != -1L
     }

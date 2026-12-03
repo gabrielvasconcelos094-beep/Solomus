@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
@@ -105,7 +106,8 @@ import kotlinx.coroutines.launch
 enum class SettingsPage(val route: String, val title: String, val subtitle: String, val icon: ImageVector) {
     APPEARANCE("settings/appearance", "Aparência", "Tema, paleta, tipografia, cartões", Icons.Outlined.Palette),
     WIDGET("settings/widget", "Widget", "Modelo, intervalo, filtros, aparência", Icons.Outlined.Widgets),
-    LIBRARY("settings/library", "Biblioteca", "Ordenação, visualização, favoritas, idiomas", Icons.AutoMirrored.Outlined.MenuBook),
+    LIBRARY("settings/library", "Biblioteca", "Ordenação, visualização, favoritas", Icons.AutoMirrored.Outlined.MenuBook),
+    ORGANIZE("settings/organize", "Organizar a biblioteca", "Idiomas, categorias, capítulos e tipos de relação", Icons.Outlined.Category),
     AUDIO("settings/audio", "Áudio", "Pronúncia e síntese de voz", Icons.AutoMirrored.Outlined.VolumeUp),
     DATA("settings/data", "Dados", "Backup, exportação, importação, restauração", Icons.Outlined.Inventory2),
     ABOUT("settings/about", "Sobre o Solomus", "A origem do nome, créditos e versão", Icons.Outlined.Info),
@@ -396,7 +398,7 @@ fun WidgetSettings(onBack: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LibrarySettings(onBack: () -> Unit) {
+fun LibrarySettings(onBack: () -> Unit, openOrganizer: () -> Unit = {}) {
     val actions = LocalActions.current
     val repo = actions.container.settings
     val lib = actions.container.library
@@ -404,7 +406,6 @@ fun LibrarySettings(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val p = Solomus.palette
     val t = Solomus.type
-    val languages by lib.observeLanguages().collectAsState(initial = emptyList())
     SettingsSubpage("Biblioteca", onBack = onBack) {
         SectionLabel("Ordenação padrão")
         Spacer(Modifier.height(12.dp))
@@ -423,27 +424,11 @@ fun LibrarySettings(onBack: () -> Unit) {
         ToggleSetting("Favoritas primeiro", s.favoritesFirst, "Na biblioteca, as favoritas aparecem antes das demais") { v -> scope.launch { repo.setFavoritesFirst(v) } }
         ToggleSetting("Palavra do dia prefere favoritas", s.dailyPrefersFavorites, "Ainda assim sem repetições frequentes") { v -> scope.launch { repo.setDailyPrefersFavorites(v) } }
         Spacer(Modifier.height(22.dp))
-        SectionLabel("Idiomas")
-        Spacer(Modifier.height(6.dp))
-        languages.forEach { l ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(l.name, style = t.wordSmall.copy(fontSize = 20.sp), color = p.ink)
-                    Text(
-                        (l.code?.let { "voz: $it" } ?: "sem código de voz") + if (l.builtin) " · padrão" else " · adicionado por você",
-                        style = t.metaSmall, color = p.inkFaint,
-                    )
-                }
-                if (!l.builtin) {
-                    RoundAction(Icons.Outlined.Delete, "Remover ${l.name}", {
-                        scope.launch { lib.deleteLanguage(l.id); actions.message("${l.name} removido. As palavras continuam guardadas, sem idioma.") }
-                    }, tint = p.inkFaint, size = 40.dp)
-                }
-            }
-            HairLine(Modifier.fillMaxWidth())
-        }
+        SectionLabel("Idiomas, categorias e relações")
         Spacer(Modifier.height(8.dp))
-        Text("Novos idiomas podem ser adicionados ao cadastrar uma palavra (“Outro idioma”).", style = t.metaSmall, color = p.inkFaint)
+        Text("Renomeie, reordene, crie ou exclua — sem perder nenhuma palavra.", style = t.bodySmall, color = p.inkSoft)
+        Spacer(Modifier.height(10.dp))
+        GhostButton("Organizar a biblioteca", { openOrganizer() }, icon = Icons.Outlined.Category)
     }
 }
 

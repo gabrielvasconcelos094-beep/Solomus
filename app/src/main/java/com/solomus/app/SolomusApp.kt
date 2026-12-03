@@ -29,14 +29,15 @@ class AppContainer(app: Application) {
     val database: SolomusDatabase by lazy { SolomusDatabase.build(app) }
     val settings = SettingsRepository(app)
     val images by lazy { ImageStore(File(app.filesDir, "images")) }
-    val library by lazy { LibraryRepository(database, images) }
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val library by lazy { LibraryRepository(database, images, scope = appScope) }
+    val organizer by lazy { com.solomus.app.data.repo.OrganizerRepository(database) }
     val daily by lazy { DailyWordRepository(database) }
     val backup by lazy { BackupManager(database, File(app.filesDir, "backups"), BuildConfig.VERSION_NAME, images) }
     val widgetUpdater by lazy { WidgetUpdater(app, database, settings) }
     val pronunciation by lazy { PronunciationPlayer(app) }
     val shareCards by lazy { ShareCardRenderer(app, images) }
     val pdf by lazy { WordPdfRenderer(app, images) }
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 
 class SolomusApp : Application() {

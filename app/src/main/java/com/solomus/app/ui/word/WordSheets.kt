@@ -133,7 +133,8 @@ fun ShareSheet(item: WordFull, number: Int?, relations: List<com.solomus.app.dat
                 scope.launch {
                     val file = withContext(Dispatchers.Default) {
                         val theme = actions.container.settings.current().theme
-                        actions.container.pdf.renderWord(item, relations, number, theme)
+                        val labels = actions.container.database.relationTypeDao().getAll().associate { it.key to it.label }
+                        actions.container.pdf.renderWord(item, relations, number, theme, labels)
                     }
                     Sharing.sharePdf(context, file, "Ficha de “${item.word.headword}”")
                     onDismiss()
@@ -222,13 +223,15 @@ fun RelationDialog(
     source: WordFull,
     candidates: List<WordFull>,
     onDismiss: () -> Unit,
-    onConfirm: (Long, RelationType, String?) -> Unit,
+    onConfirm: (Long, String, String?) -> Unit,
+    types: List<com.solomus.app.data.db.RelationTypeEntity> = emptyList(),
 ) {
     val p = Solomus.palette
     val t = Solomus.type
     var query by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf<WordFull?>(null) }
-    var type by remember { mutableStateOf(RelationType.THEME) }
+    val options = types.ifEmpty { RelationType.entries.mapIndexed { i, r -> com.solomus.app.data.db.RelationTypeEntity(r.key, r.label, i, true) } }
+    var type by remember(options) { mutableStateOf(options.firstOrNull { it.key == RelationType.THEME.key }?.key ?: options.first().key) }
     var note by remember { mutableStateOf("") }
     val index = remember(candidates) { LibraryFilter.index(candidates) }
     val results = remember(index, query) {
@@ -264,7 +267,7 @@ fun RelationDialog(
                     SmallCaps("Tipo de relação")
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RelationType.entries.forEach { r -> FilterPill(r.label, r == type, { type = r }) }
+                        options.forEach { r -> FilterPill(r.label, r.key == type, { type = r.key }) }
                     }
                     Spacer(Modifier.height(14.dp))
                     UnderlineField(note, { note = it }, "Observação (opcional)", placeholder = "ex.: natureza, solidão")

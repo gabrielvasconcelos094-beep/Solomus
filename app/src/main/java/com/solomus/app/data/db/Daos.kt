@@ -130,12 +130,59 @@ interface LanguageDao {
 
     @Query("DELETE FROM languages WHERE builtin = 0")
     suspend fun deleteAllCustom()
+
+    @Query("SELECT * FROM languages WHERE id = :id")
+    suspend fun getById(id: Long): LanguageEntity?
+
+    /** Quantas palavras usam cada idioma (id → total). */
+    @Query("SELECT languageId AS id, COUNT(*) AS uses FROM words WHERE languageId IS NOT NULL GROUP BY languageId")
+    fun observeUsage(): Flow<List<IdUsage>>
+
+    @Query("SELECT COUNT(*) FROM words WHERE languageId = :id")
+    suspend fun countWords(id: Long): Int
+
+    @Query("UPDATE words SET languageId = :to WHERE languageId = :from")
+    suspend fun reassignWords(from: Long, to: Long?)
+
+    @Query("DELETE FROM languages WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE languages SET sortOrder = :order WHERE id = :id")
+    suspend fun setOrder(id: Long, order: Int)
 }
 
 @Dao
 interface CategoryDao {
-    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE ASC")
+    @Query("SELECT * FROM categories ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
+    suspend fun getAll(): List<CategoryEntity>
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun getById(id: Long): CategoryEntity?
+
+    @Update
+    suspend fun update(category: CategoryEntity)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Move as palavras de uma categoria para outra (sem duplicar vínculos). */
+    @Query("INSERT OR IGNORE INTO word_categories (wordId, categoryId) SELECT wordId, :to FROM word_categories WHERE categoryId = :from")
+    suspend fun copyLinks(from: Long, to: Long)
+
+    @Query("SELECT categoryId AS id, COUNT(*) AS uses FROM word_categories GROUP BY categoryId")
+    fun observeLinkCounts(): Flow<List<IdUsage>>
+
+    @Query("SELECT IFNULL(MAX(sortOrder), -1) + 1 FROM categories")
+    suspend fun nextOrder(): Int
+
+    @Query("UPDATE categories SET sortOrder = :order WHERE id = :id")
+    suspend fun setOrder(id: Long, order: Int)
+
+    @Query("SELECT * FROM word_categories")
+    suspend fun getAllLinks(): List<WordCategoryCrossRef>
 
     @Query("SELECT * FROM categories WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): CategoryEntity?
@@ -171,13 +218,19 @@ interface CollectionDao {
     @Query(
         """
         SELECT c.*, (SELECT COUNT(*) FROM word_collections wc WHERE wc.collectionId = c.id) AS wordCount
-        FROM collections c ORDER BY c.createdAt ASC
+        FROM collections c ORDER BY c.sortOrder ASC, c.createdAt ASC
         """,
     )
     fun observeWithCounts(): Flow<List<CollectionWithCount>>
 
-    @Query("SELECT * FROM collections ORDER BY createdAt ASC")
+    @Query("SELECT * FROM collections ORDER BY sortOrder ASC, createdAt ASC")
     suspend fun getAll(): List<CollectionEntity>
+
+    @Query("SELECT IFNULL(MAX(sortOrder), -1) + 1 FROM collections")
+    suspend fun nextOrder(): Int
+
+    @Query("UPDATE collections SET sortOrder = :order WHERE id = :id")
+    suspend fun setOrder(id: Long, order: Int)
 
     @Query("SELECT * FROM collections WHERE id = :id")
     fun observeById(id: Long): Flow<CollectionEntity?>
@@ -248,6 +301,40 @@ interface RelationDao {
 
     @Query("SELECT COUNT(*) FROM word_relations")
     fun observeCount(): Flow<Int>
+
+    /** Leva as relações de um tipo para outro; as que colidiriam com uma já existente são descartadas. */
+    @Query("UPDATE OR IGNORE word_relations SET type = :to WHERE type = :from")
+    suspend fun retype(from: String, to: String)
+
+    @Query("DELETE FROM word_relations WHERE type = :type")
+    suspend fun deleteByType(type: String)
+
+    @Query("SELECT type AS `key`, COUNT(*) AS uses FROM word_relations GROUP BY type")
+    fun observeTypeUsage(): Flow<List<KeyUsage>>
+}
+
+@Dao
+interface RelationTypeDao {
+    @Query("SELECT * FROM relation_types ORDER BY sortOrder ASC, label ASC")
+    fun observeAll(): Flow<List<RelationTypeEntity>>
+
+    @Query("SELECT * FROM relation_types ORDER BY sortOrder ASC, label ASC")
+    suspend fun getAll(): List<RelationTypeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(type: RelationTypeEntity): Long
+
+    @Update
+    suspend fun update(type: RelationTypeEntity)
+
+    @Query("DELETE FROM relation_types WHERE `key` = :key")
+    suspend fun delete(key: String)
+
+    @Query("SELECT IFNULL(MAX(sortOrder), -1) + 1 FROM relation_types")
+    suspend fun nextOrder(): Int
+
+    @Query("UPDATE relation_types SET sortOrder = :order WHERE `key` = :key")
+    suspend fun setOrder(key: String, order: Int)
 }
 
 @Dao
