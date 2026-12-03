@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Na nuvem: banco e preferências (as imagens excederiam o limite de 25 MB).
+     Na transferência direta entre aparelhos, que não tem esse limite: tudo, imagens incluídas. -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="solomus.db" />
+        <include domain="database" path="." />
         <include domain="file" path="datastore/" />
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="solomus.db" />
+        <include domain="database" path="." />
         <include domain="file" path="datastore/" />
         <include domain="file" path="backups/" />
+        <include domain="file" path="images/" />
     </device-transfer>
 </data-extraction-rules>

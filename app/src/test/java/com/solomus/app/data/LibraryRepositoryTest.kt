@@ -29,7 +29,7 @@ class LibraryRepositoryTest {
 
     @Before fun setUp() {
         db = SolomusDatabase.build(ApplicationProvider.getApplicationContext(), inMemory = true)
-        repo = LibraryRepository(db) { now++ }
+        repo = LibraryRepository(db, clock = { now++ })
     }
 
     @After fun tearDown() = db.close()
@@ -87,7 +87,9 @@ class LibraryRepositoryTest {
         assertEquals(1, repo.observeCollections().first().single().wordCount)
         assertTrue(repo.observeRelations(b).first().isEmpty())
         assertTrue(db.dailyWordDao().getAll().isEmpty())
-        assertTrue("categoria sem uso é removida", repo.observeCategories().first().isEmpty())
+        // 1.4: categorias são geridas pela pessoa (Organizar); ficar sem palavras não as apaga.
+        assertEquals(listOf("natureza"), repo.observeCategories().first().map { it.name })
+        assertTrue("nenhum vínculo órfão", db.categoryDao().getAllLinks().isEmpty())
     }
 
     @Test fun `excluir colecao preserva as palavras`() = runTest {

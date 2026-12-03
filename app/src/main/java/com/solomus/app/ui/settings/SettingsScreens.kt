@@ -1,5 +1,8 @@
 package com.solomus.app.ui.settings
 
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.ui.text.style.TextAlign
+import android.net.Uri
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -549,6 +552,35 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(30.dp))
             OrnamentDivider()
             Spacer(Modifier.height(24.dp))
+            // Assinatura de quem idealizou o caderno, como a dedicatória de um livro.
+            val context = LocalContext.current
+            SmallCaps("Criação e desenvolvimento")
+            Spacer(Modifier.height(10.dp))
+            Text(
+                ABOUT_CREATOR, style = t.wordSmall.copy(fontSize = 24.sp), color = p.ink,
+                textAlign = TextAlign.Center,
+            )
+            Text("idealizou o Solomus", style = t.hand.copy(fontSize = 20.sp), color = p.accent)
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Escrever um e-mail") {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$ABOUT_EMAIL"))
+                            .putExtra(Intent.EXTRA_SUBJECT, "Solomus")
+                        runCatching { context.startActivity(intent) }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.MailOutline, null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(ABOUT_EMAIL, style = t.meta, color = p.accent)
+            }
+            Text("Sugestões, palavras e impressões são bem-vindas.", style = t.metaSmall, color = p.inkFaint, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(24.dp))
+            OrnamentDivider()
+            Spacer(Modifier.height(24.dp))
             Column(Modifier.fillMaxWidth()) {
                 SectionLabel("Créditos")
                 Spacer(Modifier.height(12.dp))
@@ -562,7 +594,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 SectionLabel("Privacidade")
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Sem contas, sem nuvem, sem rastreamento. Tudo fica guardado no seu aparelho; os dados só saem dele quando você exporta ou compartilha.",
+                    "Sem contas, sem servidores, sem rastreamento e sem acesso à internet. Tudo fica guardado no seu aparelho; " +
+                        "os dados só saem dele quando você exporta ou compartilha — ou pelo backup do próprio Android, se você o mantiver ativado.",
                     style = t.bodySmall, color = p.inkSoft,
                 )
                 Spacer(Modifier.height(24.dp))
@@ -580,3 +613,6 @@ private fun Credit(title: String, detail: String) {
         Text(detail, style = Solomus.type.metaSmall, color = Solomus.palette.inkSoft)
     }
 }
+
+private const val ABOUT_CREATOR = "Antonio Gabriel Pereira Vasconcelos"
+private const val ABOUT_EMAIL = "gabrielvasconcelos094@gmail.com"

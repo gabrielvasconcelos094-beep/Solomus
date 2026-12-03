@@ -5,6 +5,8 @@ import com.solomus.app.data.db.CategoryEntity
 import com.solomus.app.data.db.CollectionEntity
 import com.solomus.app.data.db.DailyWordEntity
 import com.solomus.app.data.db.LanguageEntity
+import com.solomus.app.data.db.RelationTypeEntity
+import com.solomus.app.domain.RelationType
 import com.solomus.app.data.db.SolomusDatabase
 import com.solomus.app.data.db.WordCategoryCrossRef
 import com.solomus.app.data.db.WordCollectionCrossRef
@@ -48,11 +50,14 @@ data class ImportPreview(
     val imagesInFile: Int = 0,
     val imagesValid: Int = 0,
     val isFullBackup: Boolean = false,
+    /** Quantas preferências do app o arquivo traz (0 em backups antigos). */
+    val settingsCount: Int = 0,
+    val categories: Int = 0,
     internal val staged: Map<String, File> = emptyMap(),
     internal val stagingDir: File? = null,
 )
 
-data class ImportReport(val added: Int, val updated: Int, val skipped: Int, val images: Int = 0)
+data class ImportReport(val added: Int, val updated: Int, val skipped: Int, val images: Int = 0, val settings: Int = 0)
 
 data class ExportReport(val words: Int, val images: Int, val missingImages: Int, val bytes: Long)
 
@@ -62,7 +67,11 @@ class BackupManager(
     private val appVersion: String,
     private val images: ImageStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val settings: SettingsPort? = null,
 ) {
+    /** Só para testes: chamado a cada palavra gravada, permite simular uma falha no meio da restauração. */
+    internal var onWordApplied: ((Int) -> Unit)? = null
+
     private val stagingRoot = File(backupDir.parentFile ?: backupDir, "import-staging")
 
     // ---------- Exportação ----------
@@ -88,14 +97,18 @@ class BackupManager(
         val collections = db.collectionDao().getAll()
         val collectionUid = collections.associate { it.id to it.uid }
         val wordUid = words.associate { it.word.id to it.word.uid }
-        val usedLanguages = db.languageDao().getAll()
+        val languages = db.languageDao().getAll()
         BackupFile(
+            revision = BACKUP_REVISION,
             exportedAt = clock(),
             appVersion = appVersion,
-            languages = usedLanguages.map { BackupLanguage(it.name, it.code) },
+            languages = languages.map { BackupLanguage(it.name, it.code, it.sortOrder) },
             collections = collections.map {
-                BackupCollection(it.uid, it.name, it.description, it.colorKey, it.symbolKey, it.createdAt)
+                BackupCollection(it.uid, it.name, it.description, it.colorKey, it.symbolKey, it.createdAt, it.sortOrder)
             },
+            categories = db.categoryDao().getAll().map { BackupCategory(it.name, it.colorKey, it.symbolKey, it.sortOrder) },
+            relationTypes = db.relationTypeDao().getAll().map { BackupRelationType(it.key, it.label, it.sortOrder, it.builtin) },
+            settings = settings?.let { runCatching { it.exportPortable() }.getOrNull() }.orEmpty(),
             words = words.map { it.toBackup(collectionUid) },
             relations = db.relationDao().getAll().mapNotNull { r ->
                 val a = wordUid[r.wordAId] ?: return@mapNotNull null
@@ -171,8 +184,9 @@ class BackupManager(
                             // Só nomes simples e seguros (sem “../”): protege contra arquivos maliciosos.
                             val file = name.removePrefix(IMAGES_PREFIX)
                             if (ImageStore.isSafeName(file)) {
-                                val bytes = readBounded(zip, MAX_IMAGE_BYTES)
-                                if (bytes != null) File(dir, file).writeBytes(bytes)
+                                // Copiado direto para o disco, sem carregar a imagem inteira na memória.
+                                val target = File(dir, file)
+                                if (!copyBounded(zip, target, MAX_IMAGE_BYTES)) target.delete()
                             }
                         }
                     }
@@ -201,6 +215,14 @@ class BackupManager(
         }
     }
 
+    /**
+     * Remove restos de importações interrompidas (o app fechado com uma pré-visualização aberta).
+     * Chamado na abertura do app, quando nenhuma importação pode estar em andamento.
+     */
+    fun cleanStaging() {
+        stagingRoot.listFiles()?.forEach { it.deleteRecursively() }
+    }
+
     /** Descarta uma pré-visualização sem aplicá-la (apaga os arquivos temporários). */
     fun discard(preview: ImportPreview) {
         preview.stagingDir?.deleteRecursively()
@@ -225,14 +247,17 @@ class BackupManager(
                         relations = backup.relations.size,
                         languages = backup.languages.size,
                         exportedAt = backup.exportedAt,
+                        settingsCount = backup.settings.size,
+                        categories = (backup.categories.map { it.name.lowercase() } +
+                            backup.words.flatMap { w -> w.categories.map { it.lowercase() } }).distinct().size,
                     ),
                 )
             }
         }
     }
 
-    suspend fun apply(backup: BackupFile, mode: ImportMode): ImportReport =
-        apply(ImportPreview(backup, emptyList(), backup.words.size, 0, emptyList(), 0, 0, 0, 0), mode)
+    suspend fun apply(backup: BackupFile, mode: ImportMode, restoreSettings: Boolean = false): ImportReport =
+        apply(ImportPreview(backup, emptyList(), backup.words.size, 0, emptyList(), 0, 0, 0, 0), mode, restoreSettings)
 
     /**
      * Aplica um backup já validado. As imagens válidas são copiadas para o app antes;
@@ -240,7 +265,7 @@ class BackupManager(
      * nada muda na biblioteca e as cópias novas são descartadas. Arquivos antigos só são
      * apagados depois do sucesso.
      */
-    suspend fun apply(preview: ImportPreview, mode: ImportMode): ImportReport {
+    suspend fun apply(preview: ImportPreview, mode: ImportMode, restoreSettings: Boolean = false): ImportReport {
         val backup = preview.backup
         try {
             if (mode == ImportMode.REPLACE) writeSafetyCopy()
@@ -259,7 +284,12 @@ class BackupManager(
             }
             adopted.values.filter { it.file !in used }.forEach { images?.delete(it.file) }
             (oldImages + replaced).forEach { images?.delete(it) }
-            return report
+            // Preferências só depois que os dados entraram; uma falha aqui não desfaz a restauração.
+            val port = settings
+            val restored = if (restoreSettings && backup.settings.isNotEmpty() && port != null) {
+                runCatching { port.importPortable(backup.settings) }.getOrDefault(0)
+            } else 0
+            return report.copy(settings = restored)
         } finally {
             preview.stagingDir?.deleteRecursively()
         }
@@ -279,8 +309,10 @@ class BackupManager(
             db.categoryDao().deleteAll()
             db.languageDao().deleteAllCustom()
         }
-        val languageIds = resolveLanguages(backup)
-        val collectionIds = resolveCollections(backup.collections)
+        val languageIds = resolveLanguages(backup, mode)
+        val collectionIds = resolveCollections(backup.collections, mode)
+        resolveCategories(backup.categories, mode)
+        resolveRelationTypes(backup, mode)
         val index = DuplicateIndex(db.wordDao().getAllFull())
         val uidToId = mutableMapOf<String, Long>()
         var added = 0
@@ -331,13 +363,16 @@ class BackupManager(
                 linkCollections(id, bw.collections.mapNotNull { collectionIds[it] })
                 added++
             }
+            onWordApplied?.invoke(added + updated + skipped)
         }
+        val validTypes = db.relationTypeDao().getAll().map { it.key }.toSet()
         for (r in backup.relations) {
             val a = uidToId[r.a] ?: continue
             val b = uidToId[r.b] ?: continue
             if (a == b) continue
+            val type = if (r.type in validTypes) r.type else ensureType(RelationType.PERSONAL)
             db.relationDao().insert(
-                WordRelationEntity(wordAId = minOf(a, b), wordBId = maxOf(a, b), type = r.type, note = r.note, createdAt = clock()),
+                WordRelationEntity(wordAId = minOf(a, b), wordBId = maxOf(a, b), type = type, note = r.note, createdAt = clock()),
             )
         }
         for (d in backup.dailyHistory) {
@@ -349,38 +384,94 @@ class BackupManager(
         return ImportReport(added, updated, skipped, restoredImages)
     }
 
-    private suspend fun resolveLanguages(backup: BackupFile): Map<String, Long> {
+    private suspend fun resolveLanguages(backup: BackupFile, mode: ImportMode): Map<String, Long> {
         val dao = db.languageDao()
-        val names = (backup.languages.map { it.name to it.code } +
-            backup.words.mapNotNull { w -> w.language?.let { it to null } })
+        val names = (backup.languages.map { Triple(it.name, it.code, it.order) } +
+            backup.words.mapNotNull { w -> w.language?.let { Triple(it, null, null) } })
             .distinctBy { it.first.lowercase() }
         val result = mutableMapOf<String, Long>()
-        for ((name, code) in names) {
-            val id = dao.findByName(name)?.id ?: dao.insert(LanguageEntity(name = name, code = code))
+        for ((name, code, order) in names) {
+            val existing = dao.findByName(name)
+            val id = when {
+                existing == null -> dao.insert(LanguageEntity(name = name, code = code, sortOrder = order ?: 100))
+                else -> {
+                    // Na substituição, a ordem do arquivo vale também para os idiomas embutidos.
+                    if (mode == ImportMode.REPLACE && order != null) dao.setOrder(existing.id, order)
+                    existing.id
+                }
+            }
             if (id > 0) result[name.lowercase()] = id
         }
         return result
     }
 
-    private suspend fun resolveCollections(list: List<BackupCollection>): Map<String, Long> {
+    private suspend fun resolveCollections(list: List<BackupCollection>, mode: ImportMode): Map<String, Long> {
         val dao = db.collectionDao()
         val result = mutableMapOf<String, Long>()
         for (c in list) {
             val existing = dao.findByUid(c.uid) ?: dao.findByName(c.name)
-            result[c.uid] = existing?.id ?: dao.insert(
-                CollectionEntity(
-                    uid = c.uid, name = c.name, description = c.description,
-                    colorKey = c.color, symbolKey = c.symbol, createdAt = c.createdAt,
-                ),
-            )
+            result[c.uid] = when {
+                existing == null -> dao.insert(
+                    CollectionEntity(
+                        uid = c.uid, name = c.name, description = c.description,
+                        colorKey = c.color, symbolKey = c.symbol, createdAt = c.createdAt,
+                        sortOrder = c.order ?: dao.nextOrder(),
+                    ),
+                )
+                mode == ImportMode.MERGE_UPDATE -> {
+                    dao.update(existing.copy(name = c.name, description = c.description, colorKey = c.color, symbolKey = c.symbol))
+                    existing.id
+                }
+                else -> existing.id
+            }
         }
         return result
+    }
+
+    /** Categorias com cor, símbolo e ordem; as que não existem são criadas, mesmo sem palavras. */
+    private suspend fun resolveCategories(list: List<BackupCategory>, mode: ImportMode) {
+        val dao = db.categoryDao()
+        for (c in list) {
+            val existing = dao.findByName(c.name)
+            when {
+                existing == null -> dao.insert(
+                    CategoryEntity(name = c.name, colorKey = c.color, symbolKey = c.symbol,
+                        sortOrder = if (mode == ImportMode.REPLACE) c.order else dao.nextOrder()),
+                )
+                mode == ImportMode.MERGE_UPDATE -> dao.update(existing.copy(colorKey = c.color, symbolKey = c.symbol))
+                // Mesclar mantendo: só completa o que a categoria local ainda não tem.
+                else -> if (existing.colorKey == null && existing.symbolKey == null && (c.color != null || c.symbol != null)) {
+                    dao.update(existing.copy(colorKey = c.color, symbolKey = c.symbol))
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveRelationTypes(backup: BackupFile, mode: ImportMode) {
+        val dao = db.relationTypeDao()
+        if (mode == ImportMode.REPLACE && backup.relationTypes.isNotEmpty()) {
+            dao.deleteAll()
+            backup.relationTypes.forEach { dao.insert(RelationTypeEntity(it.key, it.label, it.order, it.builtin)) }
+            return
+        }
+        for (t in backup.relationTypes) {
+            val inserted = dao.insert(RelationTypeEntity(t.key, t.label, dao.nextOrder(), t.builtin))
+            if (inserted == -1L && mode == ImportMode.MERGE_UPDATE) {
+                dao.getAll().firstOrNull { it.key == t.key }?.let { dao.update(it.copy(label = t.label)) }
+            }
+        }
+    }
+
+    /** Garante que um tipo embutido exista (pode ter sido apagado pela pessoa) e devolve sua chave. */
+    private suspend fun ensureType(t: RelationType): String {
+        db.relationTypeDao().insert(RelationTypeEntity(t.key, t.label, db.relationTypeDao().nextOrder(), true))
+        return t.key
     }
 
     private suspend fun linkCategories(wordId: Long, names: List<String>, replace: Boolean) {
         val dao = db.categoryDao()
         if (replace) dao.clearForWord(wordId)
-        val ids = names.map { n -> dao.findByName(n)?.id ?: dao.insert(CategoryEntity(name = n)) }.filter { it > 0 }
+        val ids = names.map { n -> dao.findByName(n)?.id ?: dao.insert(CategoryEntity(name = n, sortOrder = dao.nextOrder())) }.filter { it > 0 }
         if (ids.isNotEmpty()) dao.link(ids.map { WordCategoryCrossRef(wordId, it) })
     }
 
@@ -423,6 +514,21 @@ class BackupManager(
         private const val MAX_JSON_BYTES = 30L * 1024 * 1024
         private const val MAX_IMAGE_BYTES = 40L * 1024 * 1024
         private const val MAX_ENTRIES = 50_000
+
+        /** Copia no máximo [max] bytes para [target]; devolve false se o limite for excedido. */
+        private fun copyBounded(input: InputStream, target: File, max: Long): Boolean {
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            target.outputStream().use { out ->
+                while (true) {
+                    val n = input.read(buf); if (n <= 0) break
+                    total += n
+                    if (total > max) return false
+                    out.write(buf, 0, n)
+                }
+            }
+            return true
+        }
 
         private fun readBounded(input: InputStream, max: Long): ByteArray? {
             val out = ByteArrayOutputStream()

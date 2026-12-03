@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -172,7 +173,58 @@ class ScreenshotTest {
     @Test fun settings() = shoot("10_ajustes", "Aparência") { SettingsScreen(pad, {}, {}) }
     @Test fun appearance() = shoot("11_aparencia", "Papel antigo") { AppearanceSettings {} }
     @Test fun widgetSettings() { seed(); shoot("12_widget_ajustes", "Modelo") { WidgetSettings {} } }
-    @Test fun about() = shoot("13_sobre", "Angelopoulos") { AboutScreen {} }
+    @Config(qualifiers = "w393dp-h2000dp-xxhdpi")
+    @Test fun about() = shoot("13_sobre", "Antonio Gabriel") { AboutScreen {} }
+
+    // ---------------------------------------------------------------- 1.4: organização, árabe, imagem ausente
+
+    private fun organizer(name: String, tab: String?, waitFor: String) {
+        seed()
+        runBlocking {
+            val org = app.container.organizer
+            org.saveCategory(app.container.database.categoryDao().findByName("natureza")?.id, "natureza", "moss", "fern")
+            org.saveCategory(null, "Sons", "rose", "moon")
+            org.saveRelationType(null, "Rima")
+        }
+        compose.setContent { Frame { com.solomus.app.ui.settings.OrganizerScreen {} } }
+        if (tab != null) {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(tab)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(tab)).performClick()
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(waitFor, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+    @Test fun organizerLanguages() = organizer("30_organizar_idiomas", null, "Japonês")
+    @Test fun organizerCategories() = organizer("31_organizar_categorias", "Categorias", "Sons")
+    @Test fun organizerChapters() = organizer("32_organizar_capitulos", "Capítulos", "natureza")
+    @Test fun organizerRelations() = organizer("33_organizar_relacoes", "Relações", "Rima")
+
+    @Test fun arabicWord() {
+        seed()
+        val id = runBlocking {
+            val lib = app.container.library
+            val ar = app.container.database.languageDao().findByName("Árabe")?.id ?: lib.addLanguage("Árabe", "ar")
+            lib.saveWord(
+                com.solomus.app.domain.WordDraft(
+                    text = "kitāb", languageId = ar, originalScript = "كِتَاب", transliteration = "kitāb", ipa = "kiˈtaːb",
+                    translation = "livro", definition = "Conjunto de folhas escritas, reunidas e encadernadas. Da raiz **ك ت ب** (k-t-b), *escrever*.",
+                    example = "قرأتُ الكتابَ في ليلة واحدة.",
+                ),
+            )
+        }
+        shoot("34_ficha_arabe", "REGISTRO") { WordDetailScreen(id, {}, {}, {}, {}) }
+    }
+
+    @Config(qualifiers = "w393dp-h1300dp-xxhdpi")
+    @Test fun missingImage() {
+        val ids = seed()
+        runBlocking {
+            val w = app.container.database.wordDao().getById(ids.getValue("Komorebi"))!!
+            app.container.images.file(w.imageFile!!).delete()
+        }
+        shoot("35_imagem_ausente", "não encontrada") { WordDetailScreen(ids.getValue("Komorebi"), {}, {}, {}, {}) }
+    }
     @Test fun editor() = shoot("14_editor", "Palavra") { WordEditorScreen(null, "Hiraeth", null, {}, {}) }
 
     @Test fun homeKraft() { seed(); shoot("01d_home_kraft", "Em destaque", AppSettings(theme = ThemeKey.KRAFT, pageStyle = com.solomus.app.data.settings.PageStyle.GRID)) { HomeScreen(pad, {}, {}, {}, {}, {}, {}) } }

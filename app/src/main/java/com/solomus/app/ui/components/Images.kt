@@ -56,16 +56,38 @@ fun WordEntity.image(): WordImage? = imageFile?.let {
 /** Papel fotográfico: um branco quente, igual em todos os temas (como uma Polaroid real). */
 private val PhotoPaper = Color(0xFFFBFAF5)
 
+/** Estado do carregamento: [bitmap] nulo e [missing] falso enquanto carrega. */
+class WordBitmap(val bitmap: ImageBitmap?, val missing: Boolean)
+
 @Composable
-fun rememberWordBitmap(file: String?, maxEdgePx: Int): ImageBitmap? {
+fun rememberWordBitmapState(file: String?, maxEdgePx: Int): WordBitmap {
     val context = LocalContext.current
-    var bitmap by remember(file, maxEdgePx) { mutableStateOf<ImageBitmap?>(null) }
+    var state by remember(file, maxEdgePx) { mutableStateOf(WordBitmap(null, false)) }
     LaunchedEffect(file, maxEdgePx) {
-        bitmap = if (file == null) null else withContext(Dispatchers.IO) {
-            context.container().images.load(file, maxEdgePx)?.asImageBitmap()
+        val bmp = if (file == null) null else withContext(Dispatchers.IO) {
+            runCatching { context.container().images.load(file, maxEdgePx)?.asImageBitmap() }.getOrNull()
         }
+        state = WordBitmap(bmp, missing = file != null && bmp == null)
     }
-    return bitmap
+    return state
+}
+
+@Composable
+fun rememberWordBitmap(file: String?, maxEdgePx: Int): ImageBitmap? = rememberWordBitmapState(file, maxEdgePx).bitmap
+
+/**
+ * Imagem que não está mais no aparelho (ex.: biblioteca restaurada só com o texto, ou pelo backup
+ * do Android, que não leva as fotos). A palavra continua íntegra; a moldura mostra o aviso.
+ */
+@Composable
+private fun MissingImage(modifier: Modifier = Modifier) {
+    Box(modifier.semantics { contentDescription = "Imagem não encontrada neste aparelho" }, contentAlignment = Alignment.Center) {
+        Text(
+            "imagem não encontrada\nneste aparelho",
+            style = Solomus.type.metaSmall, color = Color(0xFF7A7466), textAlign = TextAlign.Center,
+            modifier = Modifier.padding(12.dp),
+        )
+    }
 }
 
 private fun ratioOf(image: WordImage, bitmap: ImageBitmap?): Float {
@@ -88,7 +110,8 @@ fun PolaroidFrame(
     tape: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
-    val bitmap = rememberWordBitmap(image.file, 1400)
+    val loaded = rememberWordBitmapState(image.file, 1400)
+    val bitmap = loaded.bitmap
     val pad = width * 0.055f
     Box(modifier.width(width + 12.dp)) {
         Column(
@@ -104,6 +127,7 @@ fun PolaroidFrame(
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(ratioOf(image, bitmap)).background(Color(0xFFE9E5DA))) {
                 bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                if (loaded.missing) MissingImage(Modifier.fillMaxSize())
             }
             Box(Modifier.fillMaxWidth().height(width * 0.17f), contentAlignment = Alignment.Center) {
                 caption?.let {
@@ -130,7 +154,8 @@ fun PlateFrame(
     onClick: (() -> Unit)? = null,
 ) {
     val p = Solomus.palette
-    val bitmap = rememberWordBitmap(image.file, 1400)
+    val loaded = rememberWordBitmapState(image.file, 1400)
+    val bitmap = loaded.bitmap
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -144,6 +169,7 @@ fun PlateFrame(
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(ratioOf(image, bitmap)).background(p.paperDeep)) {
                 bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                if (loaded.missing) MissingImage(Modifier.fillMaxSize())
             }
         }
         caption?.let {

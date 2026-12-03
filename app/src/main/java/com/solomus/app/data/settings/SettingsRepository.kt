@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.solomus.app.data.backup.SettingsPort
 import com.solomus.app.domain.LibrarySort
 import com.solomus.app.domain.WordOrder
 import kotlinx.coroutines.flow.Flow
@@ -183,7 +184,7 @@ data class AppSettings(
     val book: BookPrefs = BookPrefs(),
 )
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(private val context: Context) : SettingsPort {
 
     private object K {
         val theme = stringPreferencesKey("theme")
@@ -314,6 +315,55 @@ class SettingsRepository(private val context: Context) {
         if (d.languageId == null) it.remove(K.wLanguage) else it[K.wLanguage] = d.languageId
         it[K.wNumber] = d.showNumber
         it[K.wNext] = d.showNextButton
+    }
+
+    /**
+     * Preferências portáveis para o backup. Ficam de fora as que só fazem sentido neste aparelho:
+     * o motor de voz instalado e os filtros de widget que apontam para ids internos do banco.
+     */
+    override suspend fun exportPortable(): Map<String, String> {
+        val p = context.dataStore.data.catch { emit(emptyPreferences()) }.first()
+        return p.asMap().mapNotNull { (k, v) ->
+            if (k.name in DEVICE_LOCAL) null else k.name to v.toString()
+        }.toMap()
+    }
+
+    /** Restaura só chaves conhecidas, convertendo cada valor ao tipo esperado; ignora o resto. */
+    override suspend fun importPortable(values: Map<String, String>): Int {
+        var applied = 0
+        edit { prefs ->
+            for ((name, raw) in values) {
+                if (name in DEVICE_LOCAL) continue
+                when (val key = PORTABLE[name] ?: continue) {
+                    is StringKey -> prefs[key.k] = raw
+                    is BoolKey -> prefs[key.k] = raw.toBooleanStrictOrNull() ?: continue
+                    is IntKey -> prefs[key.k] = raw.toIntOrNull() ?: continue
+                    is FloatKey -> prefs[key.k] = raw.toFloatOrNull()?.takeIf { it.isFinite() } ?: continue
+                }
+                applied++
+            }
+        }
+        return applied
+    }
+
+    private sealed interface TypedKey
+    private class StringKey(val k: Preferences.Key<String>) : TypedKey
+    private class BoolKey(val k: Preferences.Key<Boolean>) : TypedKey
+    private class IntKey(val k: Preferences.Key<Int>) : TypedKey
+    private class FloatKey(val k: Preferences.Key<Float>) : TypedKey
+
+    private companion object {
+        val DEVICE_LOCAL = setOf("tts_engine", "w_collection", "w_language")
+        val PORTABLE: Map<String, TypedKey> = listOf(
+            StringKey(K.theme), StringKey(K.darkMode), StringKey(K.font), StringKey(K.cardStyle),
+            BoolKey(K.paperTexture), BoolKey(K.ornaments), StringKey(K.pageStyle), BoolKey(K.marginLine),
+            BoolKey(K.handwriting), StringKey(K.libraryView), StringKey(K.librarySort), BoolKey(K.favoritesFirst),
+            BoolKey(K.dailyPrefersFavorites), FloatKey(K.speechRate), FloatKey(K.speechPitch), BoolKey(K.speakOriginal),
+            StringKey(K.wStyle), StringKey(K.wTheme), IntKey(K.wInterval), StringKey(K.wOrder), BoolKey(K.wFavorites),
+            BoolKey(K.wNumber), BoolKey(K.wNext), BoolKey(K.contemplativeDefinition),
+            StringKey(K.bookTitle), StringKey(K.bookSubtitle), StringKey(K.bookSignature), StringKey(K.bookTheme),
+            BoolKey(K.bookCover), BoolKey(K.bookToc), BoolKey(K.bookOnePerPage), BoolKey(K.bookGallery), BoolKey(K.bookLoose),
+        ).associateBy { (it as? StringKey)?.k?.name ?: (it as? BoolKey)?.k?.name ?: (it as? IntKey)?.k?.name ?: (it as FloatKey).k.name }
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {

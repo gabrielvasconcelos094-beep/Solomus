@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 e anteriores. O banco inteiro (inclui os arquivos -wal/-shm do Room), as preferências
+     e as cópias de segurança. As imagens ficam de fora: com elas o backup na nuvem passaria do
+     limite de 25 MB e o Android descartaria tudo. Para levá-las, use o backup completo (.zip). -->
 <full-backup-content>
-    <include domain="database" path="solomus.db" />
+    <include domain="database" path="." />
     <include domain="sharedpref" path="." />
     <include domain="file" path="datastore/" />
     <include domain="file" path="backups/" />

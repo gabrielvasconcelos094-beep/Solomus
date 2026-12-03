@@ -33,7 +33,7 @@ class AppContainer(app: Application) {
     val library by lazy { LibraryRepository(database, images, scope = appScope) }
     val organizer by lazy { com.solomus.app.data.repo.OrganizerRepository(database) }
     val daily by lazy { DailyWordRepository(database) }
-    val backup by lazy { BackupManager(database, File(app.filesDir, "backups"), BuildConfig.VERSION_NAME, images) }
+    val backup by lazy { BackupManager(database, File(app.filesDir, "backups"), BuildConfig.VERSION_NAME, images, settings = settings) }
     val widgetUpdater by lazy { WidgetUpdater(app, database, settings) }
     val pronunciation by lazy { PronunciationPlayer(app) }
     val shareCards by lazy { ShareCardRenderer(app, images) }
@@ -48,10 +48,14 @@ class SolomusApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Limpeza sem pressa: imagens órfãs (edições canceladas, palavras excluídas) e restos
+        // de importações interrompidas.
+        container.appScope.launch {
+            runCatching { container.library.sweepImages() }
+            runCatching { container.backup.cleanStaging() }
+        }
         // Quando a biblioteca muda com o app aberto, os widgets são redesenhados
         // (sem avançar a palavra), para refletir edições, exclusões e a primeira palavra.
-        // Limpeza de imagens órfãs (edições canceladas, palavras excluídas), sem pressa.
-        container.appScope.launch { runCatching { container.library.sweepImages() } }
         container.database.wordDao().observeChangeStamp()
             .drop(1)
             .debounce(700)

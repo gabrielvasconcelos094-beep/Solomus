@@ -37,7 +37,7 @@ import com.solomus.app.data.settings.AppSettings
 import com.solomus.app.ui.components.FolioHeader
 import com.solomus.app.ui.components.InkButton
 import com.solomus.app.ui.components.RoundAction
-import com.solomus.app.ui.components.paper
+import com.solomus.app.ui.components.notebookPage
 import com.solomus.app.ui.theme.SolomusTheme
 import com.solomus.app.ui.widgetconfig.WidgetConfigForm
 import com.solomus.app.ui.widgetconfig.WidgetForm
@@ -77,7 +77,7 @@ class WidgetConfigActivity : ComponentActivity() {
             }
 
             SolomusTheme(settings) {
-                Column(Modifier.fillMaxSize().paper()) {
+                Column(Modifier.fillMaxSize().notebookPage()) {
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         RoundAction(Icons.Outlined.Close, "Cancelar", { finish() })
                     }

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.activity.compose.BackHandler
 import com.solomus.app.AppContainer
 import com.solomus.app.data.db.CategoryEntity
 import com.solomus.app.data.db.CollectionWithCount
@@ -92,6 +93,10 @@ class WordEditorViewModel(
 ) : ViewModel() {
     private val _draft = MutableStateFlow(WordDraft(text = prefillText.orEmpty(), languageId = prefillLanguage))
     val draft: StateFlow<WordDraft> = _draft.asStateFlow()
+
+    /** O rascunho como foi aberto: comparado ao atual para saber se há algo a perder ao fechar. */
+    private var baseline: WordDraft = _draft.value
+    fun hasChanges(pendingCategory: String = ""): Boolean = _draft.value != baseline || pendingCategory.isNotBlank()
     private val _loaded = MutableStateFlow(wordId == null)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
     private val _duplicates = MutableStateFlow<List<WordEntity>>(emptyList())
@@ -106,7 +111,7 @@ class WordEditorViewModel(
 
     init {
         if (wordId != null) viewModelScope.launch {
-            c.library.draftFor(wordId)?.let { _draft.value = it }
+            c.library.draftFor(wordId)?.let { _draft.value = it; baseline = it }
             _loaded.value = true
         }
         checkDuplicates()
@@ -193,9 +198,24 @@ fun WordEditorScreen(
         }, onError = actions::message)
     }
 
+    // Fechar (botão ou gesto de voltar) com alterações pede confirmação: nada se perde por engano.
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val requestClose = { if (vm.hasChanges(categoryInput)) confirmDiscard = true else onClose() }
+    BackHandler(enabled = !confirmDiscard) { requestClose() }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            containerColor = p.surfaceRaised,
+            title = { Text("Descartar alterações?", style = t.wordSmall) },
+            text = { Text("O que você escreveu nesta ficha ainda não foi salvo.", style = t.meta, color = p.inkSoft) },
+            confirmButton = { TextButton({ confirmDiscard = false; onClose() }) { Text("Descartar", color = p.wine) } },
+            dismissButton = { TextButton({ confirmDiscard = false }) { Text("Continuar editando", color = p.accent) } },
+        )
+    }
+
     Column(Modifier.fillMaxSize().notebookPage().imePadding()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundAction(Icons.Outlined.Close, "Fechar sem salvar", onClose)
+            RoundAction(Icons.Outlined.Close, "Fechar", requestClose)
             Spacer(Modifier.weight(1f))
             SmallCaps(if (wordId == null) "Nova ficha" else "Editar ficha")
             Spacer(Modifier.weight(1f))

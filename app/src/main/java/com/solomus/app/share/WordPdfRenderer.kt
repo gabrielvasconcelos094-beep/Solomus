@@ -12,6 +12,7 @@ import android.text.TextPaint
 import androidx.compose.ui.graphics.toArgb
 import com.solomus.app.data.db.CollectionEntity
 import com.solomus.app.data.db.RelatedWordRow
+import com.solomus.app.data.db.WordEntity
 import com.solomus.app.data.db.WordFull
 import com.solomus.app.data.images.ImageStore
 import com.solomus.app.data.settings.ThemeKey
@@ -114,7 +115,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
 
     // ================================================================== paginação
 
-    private inner class Pager(val k: PrintKit, private val sink: PageSink) {
+    private inner class Pager(val k: PrintKit, private val sink: PageSink, val dry: Boolean = false) {
         var number = 0
             private set
         private var open = false
@@ -200,7 +201,25 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
         }
     }
 
-    private fun bitmapOf(file: String?): Bitmap? = file?.let { images?.load(it, 1200) }
+    /**
+     * A imagem de uma palavra, para desenhar. Na passagem de medição não decodifica nada: usa as
+     * dimensões gravadas no banco e um bitmap mínimo com a mesma proporção (o layout depende só dela).
+     * Assim um livro com muitas fotos decodifica cada uma uma única vez.
+     */
+    private fun photoOf(pager: Pager, w: WordEntity): Bitmap? {
+        val file = w.imageFile ?: return null
+        val store = images ?: return null
+        if (!pager.dry) return store.load(file, 1200)
+        if (!store.exists(file)) return null
+        val (iw, ih) = if ((w.imageWidth ?: 0) > 0 && (w.imageHeight ?: 0) > 0) w.imageWidth!! to w.imageHeight!!
+            else ImageStore.probe(store.file(file)) ?: return null
+        val ratio = ih.toFloat() / iw
+        return placeholders.getOrPut((ratio * 1000).toInt()) {
+            Bitmap.createBitmap(100, (100 * ratio).toInt().coerceAtLeast(1), Bitmap.Config.ALPHA_8)
+        }
+    }
+
+    private val placeholders = HashMap<Int, Bitmap>()
 
     // ================================================================== ficha individual
 
@@ -218,7 +237,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
     private fun drawFicha(pager: Pager, k: PrintKit, item: WordFull, relations: List<RelatedWordRow>, number: Int?, withRegister: Boolean) {
         val w = item.word
         val c = { pager.canvas }
-        val image = w.imageFile?.let { bitmapOf(it) }
+        val image = photoOf(pager, w)
         if (image == null) k.drawArt(c(), Botanical.forSeed(w.id), (RIGHT - 92).toInt(), (pager.y - 16).toInt(), 96, alpha = 225)
 
         item.language?.let { lang ->
@@ -394,7 +413,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
 
     private fun compose(spec: BookSpec, chapters: List<BookChapter>, numbers: Map<Long, Int>, single: Boolean, chapterOffset: Int, file: File): File {
         // 1ª passagem: mede as páginas (sumário com números provisórios de mesma largura).
-        val dry = Pager(PrintKit(context, spec.theme), DrySink())
+        val dry = Pager(PrintKit(context, spec.theme), DrySink(), dry = true)
         layout(dry, spec, chapters, numbers, single, chapterOffset, pages = emptyMap())
         dry.finishPage()
         val pages = dry.anchors.toMap()
@@ -587,7 +606,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
      */
     private fun drawEntry(pager: Pager, k: PrintKit, item: WordFull, number: Int?, onPlaced: () -> Unit) {
         val w = item.word
-        val bmp = w.imageFile?.let { bitmapOf(it) }
+        val bmp = photoOf(pager, w)
         val frame = ImageFrame.fromKey(w.imageStyle)
         val imgW = 118f
         val textW = if (bmp != null) width - imgW.toInt() - 16 else width
@@ -642,7 +661,7 @@ class WordPdfRenderer(private val context: Context, private val images: ImageSto
      */
     private fun drawGallery(pager: Pager, k: PrintKit, ch: BookChapter) {
         val photos = ch.words.filter { it.word.imageFile != null && ImageFrame.fromKey(it.word.imageStyle) == ImageFrame.POLAROID }
-            .mapNotNull { item -> bitmapOf(item.word.imageFile)?.let { item to it } }
+            .mapNotNull { item -> photoOf(pager, item.word)?.let { item to it } }
         if (photos.size < 2) return
         photos.chunked(4).forEach { group ->
             pager.newPage()

@@ -335,6 +335,9 @@ interface RelationTypeDao {
 
     @Query("UPDATE relation_types SET sortOrder = :order WHERE `key` = :key")
     suspend fun setOrder(key: String, order: Int)
+
+    @Query("DELETE FROM relation_types")
+    suspend fun deleteAll()
 }
 
 @Dao

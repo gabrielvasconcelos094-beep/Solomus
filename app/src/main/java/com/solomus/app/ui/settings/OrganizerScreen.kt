@@ -1,5 +1,6 @@
 package com.solomus.app.ui.settings
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,15 +81,17 @@ private fun OrgRow(
 ) {
     val p = Solomus.palette
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        leading?.let { it(); Spacer(Modifier.width(10.dp)) }
+        // Colunas fixas: marca, ações e setas ficam alinhadas em todas as linhas, mesmo quando
+        // uma linha não tem símbolo ou não pode subir/descer (primeira e última).
+        leading?.let { Box(Modifier.widthIn(min = 30.dp), contentAlignment = Alignment.Center) { it() }; Spacer(Modifier.width(10.dp)) }
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
             Text(title, style = Solomus.type.wordSmall, color = p.ink, maxLines = 2)
-            detail?.let { Text(it, style = Solomus.type.metaSmall, color = p.inkFaint, maxLines = 1) }
+            detail?.let { Text(it, style = Solomus.type.metaSmall, color = p.inkFaint, maxLines = 2) }
         }
-        onEdit?.let { RoundAction(Icons.Outlined.Edit, "Editar $title", it, tint = p.inkSoft) }
-        onUp?.let { RoundAction(Icons.Outlined.KeyboardArrowUp, "Subir $title", it, tint = p.inkSoft) }
-        onDown?.let { RoundAction(Icons.Outlined.KeyboardArrowDown, "Descer $title", it, tint = p.inkSoft) }
-        onDelete?.let { RoundAction(Icons.Outlined.Delete, "Excluir $title", it, tint = p.wine) }
+        onEdit?.let { RoundAction(Icons.Outlined.Edit, "Editar $title", it, tint = p.inkSoft) } ?: Spacer(Modifier.width(48.dp))
+        onUp?.let { RoundAction(Icons.Outlined.KeyboardArrowUp, "Subir $title", it, tint = p.inkSoft) } ?: Spacer(Modifier.width(48.dp))
+        onDown?.let { RoundAction(Icons.Outlined.KeyboardArrowDown, "Descer $title", it, tint = p.inkSoft) } ?: Spacer(Modifier.width(48.dp))
+        onDelete?.let { RoundAction(Icons.Outlined.Delete, "Excluir $title", it, tint = p.wine) } ?: Spacer(Modifier.width(48.dp))
     }
     HairLine(Modifier.fillMaxWidth())
 }

@@ -19,6 +19,8 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
@@ -74,7 +76,7 @@ fun DataSettings(onBack: () -> Unit) {
             val result = runCatching {
                 val text = producer()
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    openForWrite(context, uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                         ?: error("Não foi possível abrir o arquivo.")
                 }
             }
@@ -97,7 +99,7 @@ fun DataSettings(onBack: () -> Unit) {
             busy = true
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { backup.exportZip(it) } ?: error("Não foi possível abrir o arquivo.")
+                    openForWrite(context, uri)?.use { backup.exportZip(it) } ?: error("Não foi possível abrir o arquivo.")
                 }
             }
             busy = false
@@ -187,17 +189,18 @@ fun DataSettings(onBack: () -> Unit) {
     }
 
     preview?.let { pv ->
-        ImportDialog(pv, onDismiss = { backup.discard(pv); preview = null }) { mode ->
+        ImportDialog(pv, onDismiss = { backup.discard(pv); preview = null }) { mode, withSettings ->
             preview = null
             scope.launch {
                 busy = true
-                val result = runCatching { withContext(Dispatchers.IO) { backup.apply(pv, mode) } }
+                val result = runCatching { withContext(Dispatchers.IO) { backup.apply(pv, mode, withSettings) } }
                 busy = false
                 refresh++
                 result.onSuccess { r ->
                     actions.message(
                         "Importação concluída: ${r.added} nova(s), ${r.updated} atualizada(s), ${r.skipped} mantida(s)" +
-                            if (r.images > 0) ", ${r.images} imagem(ns)." else ".",
+                            (if (r.images > 0) ", ${r.images} imagem(ns)" else "") +
+                            (if (r.settings > 0) "; preferências restauradas." else "."),
                     )
                 }.onFailure { actions.message("A importação falhou e nada foi alterado: ${it.message}") }
             }
@@ -206,11 +209,12 @@ fun DataSettings(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ImportDialog(pv: ImportPreview, onDismiss: () -> Unit, onConfirm: (ImportMode) -> Unit) {
+private fun ImportDialog(pv: ImportPreview, onDismiss: () -> Unit, onConfirm: (ImportMode, Boolean) -> Unit) {
     val p = Solomus.palette
     val t = Solomus.type
     var mode by remember { mutableStateOf(ImportMode.MERGE_SKIP) }
     var confirmReplace by remember { mutableStateOf(false) }
+    var withSettings by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = p.surfaceRaised,
@@ -249,6 +253,20 @@ private fun ImportDialog(pv: ImportPreview, onDismiss: () -> Unit, onConfirm: (I
                         }
                     }
                 }
+                if (pv.settingsCount > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { withSettings = !withSettings }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Checkbox(withSettings, null, colors = CheckboxDefaults.colors(checkedColor = p.accent))
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("Restaurar também as preferências", style = t.meta, color = p.ink)
+                            Text("Tema, papel, fonte, leitura em voz alta, widgets e livro em PDF, como estavam no backup.", style = t.metaSmall, color = p.inkFaint)
+                        }
+                    }
+                }
                 if (confirmReplace) {
                     Spacer(Modifier.height(8.dp))
                     Text("Tem certeza? A biblioteca atual será substituída. Uma cópia de segurança será criada antes.", style = t.metaSmall, color = p.wine)
@@ -257,9 +275,22 @@ private fun ImportDialog(pv: ImportPreview, onDismiss: () -> Unit, onConfirm: (I
         },
         confirmButton = {
             TextButton({
-                if (mode == ImportMode.REPLACE && !confirmReplace) confirmReplace = true else onConfirm(mode)
+                if (mode == ImportMode.REPLACE && !confirmReplace) confirmReplace = true else onConfirm(mode, withSettings)
             }) { Text(if (mode == ImportMode.REPLACE && confirmReplace) "Substituir" else "Importar", color = if (mode == ImportMode.REPLACE) p.wine else p.accent) }
         },
         dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
     )
 }
+
+/**
+ * Abre o destino para escrita, truncando. Alguns provedores de documentos não aceitam o modo "wt";
+ * nesses, "w" é o equivalente.
+ */
+private fun openForWrite(context: android.content.Context, uri: Uri): java.io.OutputStream? =
+    try {
+        context.contentResolver.openOutputStream(uri, "wt")
+    } catch (e: IllegalArgumentException) {
+        context.contentResolver.openOutputStream(uri, "w")
+    } catch (e: java.io.FileNotFoundException) {
+        context.contentResolver.openOutputStream(uri, "w")
+    }
